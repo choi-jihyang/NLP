@@ -17,7 +17,7 @@ def get_classifier() -> Classifier:
     if s.classifier == "http":
         from app.classifier.http import HttpClassifier
 
-        return HttpClassifier(s.classifier_url)
+        return HttpClassifier(s.classifier_url, s.classifier_timeout)
     from app.classifier.keyword_stub import KeywordStubClassifier
 
     return KeywordStubClassifier()

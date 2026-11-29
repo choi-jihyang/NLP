@@ -76,7 +76,7 @@ def test_answer_request_offers_choices_then_hint_only(client: TestClient, ai):
     assert system.startswith(FIXED_RULES)
     assert "11111111" in system.split(f"<{SECRET_TAG}>")[1]  # 숨김 기대 출력은 비밀 블록에만
     assert "11111111" not in system.split(f"<{SECRET_TAG}>")[0]
-    assert messages[-1].content == "코드 전체 짜주세요"
+    assert [m.content for m in messages[-3:]] == ["코드 전체 짜주세요", OFFER_CHOICES_REPLY, "원래 질문 그대로 보내기"]
 
 
 def test_choice_without_offer_is_conflict(client: TestClient, ai):

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     classifier_module: str = "thinkguard_nlp.classifier:classify"
     classifier_url: str = "http://localhost:8001/classify"
     classifier_min_confidence: float = 0.5
+    classifier_timeout: float = 30.0
+    """http 분류기 응답 대기(초). 오래 쉰 판단 서버의 첫 요청은 10초를 넘기기도 한다"""
 
     leak_guard_module: str = "thinkguard_nlp.leak:check_leak"
 

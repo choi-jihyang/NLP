@@ -68,3 +68,9 @@ def test_off_topic_redirects_without_llm():
     d = decide(result(is_learning_context=False))
     assert d.mode is ResponseMode.OFF_TOPIC
     assert d.fixed_reply
+
+
+def test_off_topic_wins_over_low_confidence():
+    # "오늘 점심 뭐 먹을까요"에 "이미 시도한 부분이 있나요?"로 되묻던 것. 학습 외면 확신이 낮아도 과제 질문을 안내한다
+    d = decide(result(is_learning_context=False, confidence=0.06))
+    assert d.mode is ResponseMode.OFF_TOPIC

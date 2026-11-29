@@ -10,6 +10,9 @@ from pydantic import BaseModel
 
 from thinkguard_nlp.classifier import classify
 
+# 첫 추론은 GPU(MPS) 준비로 느리다. 서버가 뜰 때 한 번 미리 돌려 첫 학생 요청이 늦지 않게 한다
+classify("힌트 주세요", [])
+
 app = FastAPI(title="ThinkGuard NLP Classifier")
 
 

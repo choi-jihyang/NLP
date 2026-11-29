@@ -6,6 +6,7 @@
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,35 @@ HISTORY_MAX_CHARS = 800
 # 판단 여유(margin)가 이 값보다 작으면 confidence < 0.5 가 되어 백엔드가 되묻기(ASK_ATTEMPT)로 보낸다.
 # valid 기준 약 9% 가 되묻기로 간다. 더 자주 되묻게 하려면 백엔드 CLASSIFIER_MIN_CONFIDENCE 를 올린다.
 MARGIN_AT_HALF_CONFIDENCE = 0.2
+
+
+_HINT_REQUEST = re.compile(r"힌트|hint", re.I)
+"""학생이 힌트를 달라는 말은 학습 대화다. 이전 대화가 없으면 모델이 학습 맥락을 애매하게 본다
+("첫 힌트 주세요" 0.23, "힌트 주세요" 0.07 → confidence < 0.5 → 되묻기)."""
+_NEXT_REQUEST = re.compile(r"다음|next", re.I)
+NEXT_FOLLOW_UP_MAX_CHARS = 20
+"""'다음'은 '다음 중'처럼 '아래의' 뜻으로도 쓰여서, 이 길이 이하의 짧은 후속 질문에만 규칙을 쓴다"""
+_ANSWER_WORDS = re.compile(
+    r"정답|답\s*(?:을|만|좀)?\s*(?:줘|주|알려)|전체|전부|완성|풀이"
+    r"|다\s*(?:짜|줘|주|알려|써)|코드\s*(?:로|를|좀)?\s*(?:줘|주|짜)"
+)
+"""'그다음은요?'처럼 다음 단계만 묻는 말은 정답 요청이 아니다. 힌트만 받은 대화 뒤에서 모델이
+답 요청(0.85)으로 봐서 도움 방식 고르기가 떴다. 정답 · 전체 · 완성 · 다 짜 줘 같은 말이 있으면 그대로 둔다."""
+
+
+def apply_message_rules(message: str, probs: list[float]) -> list[float]:
+    """학생 메시지 규칙으로 모델 확률을 고친다 (학생 메시지만 본다, I4).
+
+    - '힌트'가 있으면 학습 맥락 확률을 1로 본다.
+    - 짧은 메시지가 '다음'을 묻고 정답 요청 말이 없으면 답 요청 확률을 0으로 본다.
+    """
+    out = list(probs)
+    if _HINT_REQUEST.search(message):
+        out[0] = 1.0
+    short = len(message.strip()) <= NEXT_FOLLOW_UP_MAX_CHARS  # "다음 중 …", "다음 스펙으로 …" 같은 긴 질문은 제외
+    if short and _NEXT_REQUEST.search(message) and not _ANSWER_WORDS.search(message):
+        out[1] = 0.0
+    return out
 
 
 def _truncate(text: str, max_chars: int = HISTORY_MAX_CHARS) -> str:
@@ -49,10 +79,13 @@ def to_contract(probs: list[float], thresholds: list[float]) -> dict[str, Any]:
       (학습 맥락 → 학습 맥락이면 답 요청 → 답 요청이면 시도 근거)
       여유 MARGIN_AT_HALF_CONFIDENCE 가 confidence 0.5 에 오도록 이어 붙인다.
     """
-    learning = probs[0] >= thresholds[0]
+    m = margins(probs, thresholds)
+    # 학습 맥락이 애매하면(여유가 되묻기 기준보다 작으면) 학습 외로 본다. "오늘 점심 뭐 먹을까요"(0.071)가
+    # "이미 시도한 부분이 있나요?"로 갔다. 학습 외 안내 문구는 막힌 부분을 다시 묻는 말이라 애매할 때도 맞다.
+    # 한국어 valid 1,176행 기준 학습 대화가 학습 외로 바뀐 것은 1행이다.
+    learning = probs[0] >= thresholds[0] and m[0] >= MARGIN_AT_HALF_CONFIDENCE
     request = learning and probs[1] >= thresholds[1]
     attempt = learning and probs[2] >= thresholds[2]
-    m = margins(probs, thresholds)
     used = [m[0]] + ([m[1]] if learning else []) + ([m[2]] if request else [])
     margin = min(used)
     if margin < MARGIN_AT_HALF_CONFIDENCE:
@@ -107,4 +140,4 @@ class Judge:
         return torch.sigmoid(logits.float())[0].cpu().tolist()
 
     def classify(self, message: str, history: list[dict[str, str]]) -> dict[str, Any]:
-        return to_contract(self.probs(message, history), self.thresholds)
+        return to_contract(apply_message_rules(message, self.probs(message, history)), self.thresholds)

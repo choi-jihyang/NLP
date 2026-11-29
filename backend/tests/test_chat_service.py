@@ -6,7 +6,7 @@ from app.leak_guard.module import ModuleLeakGuard
 from app.llm.mock import MockProvider
 from app.schemas.chat import ChatTurn
 from app.services import chat_service
-from app.services.policy import HelpChoice, ResponseMode
+from app.services.policy import CHOICE_TEXT, OFFER_CHOICES_REPLY, HelpChoice, ResponseMode
 from app.services.prompt_builder import FIXED_RULES
 
 GUARD = ModuleLeakGuard("thinkguard_nlp.leak:check_leak")
@@ -45,7 +45,22 @@ def test_hint_only_calls_llm_with_fixed_rules_and_directive():
     assert system.startswith(FIXED_RULES)
     assert "기본 프롬프트" in system
     assert "힌트만" in system
-    assert messages[-1] == ChatTurn(role="student", content="정답 알려줘")
+    assert messages[0] == ChatTurn(role="student", content="정답 알려줘")
+
+
+def test_choice_reaches_llm_as_conversation_not_only_original_request():
+    """원래 요청만 보내면 qwen3가 거절 문구만 되풀이했다 (6/6). 고른 방식까지 대화로 넘긴다."""
+    llm = MockProvider()
+    history = [ChatTurn(role="student", content="문제 읽었어요")]
+    asking = FixedClassifier(requests_complete_answer=True)
+    run(asking, llm, "코드 전체 짜주세요", history, choice=HelpChoice.FIRST_HINT)
+    _, messages = llm.calls[0]
+    assert messages == [
+        *history,
+        ChatTurn(role="student", content="코드 전체 짜주세요"),
+        ChatTurn(role="assistant", content=OFFER_CHOICES_REPLY),
+        ChatTurn(role="student", content=CHOICE_TEXT[HelpChoice.FIRST_HINT]),
+    ]
 
 
 def test_history_is_passed_to_llm_before_new_message():
