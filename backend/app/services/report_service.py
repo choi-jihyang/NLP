@@ -151,8 +151,9 @@ def get_check(db: Session, student: User, assignment_id: int) -> UnderstandingCh
     if sub.finalized_at is None:
         raise AppError(ErrorCode.CONFLICT, "최종 제출한 뒤에 이해 확인을 할 수 있어요.")
     prompt, code = _explain_target(db, assignment, sub)
-    items = [CheckItem(question_id=q.seq, type=v.type, prompt=v.prompt, code=v.code, choices=v.choices)
-             for q, v in _check_items(db, assignment)]  # 정답 · 인정 답안은 보내지 않는다
+    # 확인 문제에 코드가 없으면("위 코드에서 …") 원래 문항 코드를 보여 준다. 정답 · 인정 답안은 보내지 않는다
+    items = [CheckItem(question_id=q.seq, type=v.type, prompt=v.prompt, code=v.code or q.code, choices=v.choices)
+             for q, v in _check_items(db, assignment)]
     done = db.scalar(select(UnderstandingCheck).where(UnderstandingCheck.submission_id == sub.seq)) is not None
     return UnderstandingCheckOut(explain_prompt=prompt, explain_code=code, items=items, submitted=done)
 

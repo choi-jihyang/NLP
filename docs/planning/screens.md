@@ -109,7 +109,7 @@
 | 동의 | `/student/consent` | `student/ConsentPage.tsx` | 저장하는 정보, 볼 수 있는 사람, 보관 기간, 붙여넣기는 길이·시점만 기록 |
 | 내 과제 | `/student/classes` | `student/StudentClassPage.tsx` | 과제별 상태: 진행 중 → 제출 완료 · 결과 공개 전 → 결과 공개됨. 참여 요청 중이면 안내 |
 | 과제 풀이 | `/student/assignments/:id` | `student/solve/` | 왼쪽 **문항** / 오른쪽 **학습 AI**. 아래 상세 |
-| 이해 확인 | `…/check` | `student/check/` | 최종 제출 후, **AI 없이**: 내 코드 설명 + 변형 문제 + 자신감 선택. 결과는 바로 보여주지 않음 |
+| 이해 확인 | `…/check` | `student/check/` | 최종 제출 후, **AI 없이**: 내 코드 설명 + 변형 문제 + 자신감 선택. 변형 문제에 코드가 없으면 원래 문항 코드를 함께 보여 준다(11/29). 결과는 바로 보여주지 않음 |
 | 내 리포트 | `…/report` | `student/MyReportPage.tsx` | **결과 공개 후**에만: 점수, 문항별 결과와 정답, 개념별 상태(근거 포함), 오개념, 착각 주의 개념, 다음에 볼 것 |
 
 ### 과제 풀이 상세
