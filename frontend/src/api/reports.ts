@@ -1,3 +1,4 @@
+import type { QuestionType } from './assignments'
 import { get, put } from './client'
 
 export type QuestionStat = {
@@ -67,7 +68,26 @@ export type StudentRecord = {
 export type ConceptStatus = 'CONFIRMED' | 'NEEDS_WORK' | 'UNCLEAR'
 
 /** 결과 공개 뒤 문항별 내 결과와 정답 */
-export type MyQuestionResult = { question_index: number; type_label: string; result: string; correct_answer: string }
+/** 결과 공개 뒤 내 리포트의 문항 한 개 (풀이 화면처럼 문제 · 내 답 · 정답) */
+export type MyQuestionResult = {
+  question_index: number
+  type: QuestionType
+  type_label: string
+  prompt: string
+  code: string
+  choices: string[]
+  /** 낸 답. 객관식은 선택지 번호("0"부터), 미제출이면 "" */
+  my_answer: string
+  /** 정오 · 테스트 통과 수 · 채점 대기 */
+  result: string
+  correct_answer: string
+  correct_choice: number | null
+  /** 받은 점수. 채점 전 · 미제출이면 null */
+  earned: number | null
+  points: number
+  feedback: string
+  hint_steps: number
+}
 
 export type MyReport = {
   assignment_title: string

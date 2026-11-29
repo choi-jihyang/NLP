@@ -163,10 +163,22 @@ class ConceptRow(BaseModel):
 
 
 class MyQuestionResult(BaseModel):
+    """결과 공개 뒤에만 보내는 문항 한 개. 숨김 테스트 입력 · 기대 출력은 넣지 않는다."""
+
     question_index: int
+    type: QuestionType
     type_label: str
+    prompt: str
+    code: str
+    choices: list[str]
+    my_answer: str  # 낸 답(객관식은 선택지 번호 "0"부터). 미제출이면 ""
     result: str
     correct_answer: str
+    correct_choice: int | None  # 객관식 정답 선택지 번호, 그 밖에는 None
+    earned: int | None  # 받은 점수. 채점 전 · 미제출이면 None
+    points: int
+    feedback: str
+    hint_steps: int
 
 
 class MyReport(BaseModel):

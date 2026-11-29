@@ -470,13 +470,16 @@ def my_report(db: Session, student: User, assignment_id: int) -> MyReport | MyRe
     for i, q in enumerate(d.questions):
         key, a, u = d.keys[q.seq], sd.answers.get(q.seq), sd.checks.get(q.seq)
         label = f"문항 {i + 1} ({TYPE_LABEL[q.type]})"
-        result = _result_text(q, a)
-        if a and a.hint_step:
-            result += f" (힌트 {a.hint_step}단계)"
-        if a and a.feedback:
-            result += f" — {a.feedback}"
-        questions.append(MyQuestionResult(question_index=i, type_label=TYPE_LABEL[q.type], result=result,
-                                          correct_answer=_correct_answer(q, key)))
+        result = _result_text(q, a)  # 힌트 단계 · 피드백은 따로 보낸다(hint_steps · feedback)
+        submitted = a is not None and a.status is AnswerStatus.SUBMITTED
+        mc = q.type is QuestionType.MULTIPLE_CHOICE and key.answer is not None and key.answer.isdigit()
+        questions.append(MyQuestionResult(
+            question_index=i, type=q.type, type_label=TYPE_LABEL[q.type], prompt=q.prompt, code=q.code,
+            choices=list(q.choices), my_answer=a.content if submitted else "", result=result,
+            correct_answer=_correct_answer(q, key), correct_choice=int(key.answer) if mc else None,
+            earned=a.score if submitted else None, points=q.points,
+            feedback=(a.feedback or "") if a else "", hint_steps=a.hint_step if a else 0,
+        ))
         note = _misconception(q, key, a)
         if note:
             misconceptions.append(f"문항 {i + 1}: {note}")

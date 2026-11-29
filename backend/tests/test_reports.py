@@ -146,6 +146,15 @@ def test_my_report_hidden_until_release_then_shows_results(client: TestClient, r
     assert r["misconceptions"] == ["문항 1: 자리값을 왼쪽부터 읽음"]
     assert r["overconfident"] == ["문항 1 확인 문제"]
     assert r["questions"][0]["correct_answer"] == "① 11"
+    # 문항을 풀이 화면처럼: 문제 · 선택지 · 내 답 · 정답 · 받은 점수 (공개 뒤에만)
+    q0, q1 = r["questions"][0], r["questions"][1]
+    assert (q0["type"], q0["prompt"], q0["choices"], q0["my_answer"], q0["correct_choice"]) == (
+        "MULTIPLE_CHOICE", "1011은?", ["11", "13"], "1", 0)
+    assert (q0["earned"], q0["points"]) == (0, 10)
+    assert (q1["type"], q1["my_answer"], q1["correct_choice"], q1["earned"], q1["points"]) == (
+        "SHORT_ANSWER", "1101", None, 10, 10)
+    assert r["questions"][3]["earned"] is None  # 간단 제작은 채점 전
+    assert "11111111" not in str(r)  # 숨김 테스트 기대 출력은 공개 뒤에도 보내지 않는다
     statuses = {c["name"]: c["status"] for c in r["concepts"]}
     assert statuses["문항 1 (객관식 퀴즈)"] == "NEEDS_WORK" and statuses["문항 2 (출력 예측)"] == "CONFIRMED"
     assert any(s.startswith("문항 1 다시 보기") for s in r["next_steps"])
