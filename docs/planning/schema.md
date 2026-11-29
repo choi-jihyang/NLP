@@ -137,9 +137,6 @@ erDiagram
 | decided_at | KstDateTime nullable | 교수자가 수락·거절한 시각 (명단·OPEN 입장이면 입장 시각) |
 | consented_at | KstDateTime nullable | 기록 열람·붙여넣기 기록 안내 동의 시각. NULL이면 AI 도움 과제 이용 불가 |
 | removed_at | KstDateTime nullable | 내보낸 시각. **제출·대화 기록은 지우지 않는다** |
-| reentry_ticket_hash | VARCHAR nullable | 다시 입장 대기 티켓의 SHA-256 해시(원문 저장 안 함). 있으면 다시 입장 요청 중 (D21) |
-| reentry_requested_at | KstDateTime nullable | 다시 입장 요청 시각 |
-| reentry_approved_at | KstDateTime nullable | 교수자가 다시 입장을 수락한 시각. 티켓으로 토큰을 받으면 티켓 컬럼 3개를 비운다 |
 | created_at, updated_at | KstDateTime | `created_at` = 참여 요청 시각 |
 
 - UNIQUE(`class_id`, `student_no`) — 한 클래스에서 같은 학번은 한 명. `REMOVED`된 학번은 다시 입장 불가(`FORBIDDEN`).
@@ -378,10 +375,11 @@ class AnswerKey(BaseModel):
 | D18 | 대화·붙여넣기 묶음 | `chat_messages`·`paste_events`는 `answer_id`로 묶음. 답 행은 문항 첫 활동 때 생성 | 11/21 |
 | D19 | 개념 확인 붙여넣기 | `concept_check_items.pasted` 없음. `paste_events`에서 계산 | 11/21 |
 | D20 | PK 이름 | 모든 테이블 PK는 `seq`(숫자). API 응답도 `seq`. FK 이름은 그대로 | 11/21 |
-| D21 | 다시 입장 | 이미 입장한 학번이 토큰 없이(또는 다른 계정으로) 들어오면 **토큰 대신 대기 티켓**을 준다. 참여 상태는 그대로. 교수자가 수락하면 티켓으로 토큰을 한 번 받고, 거절하면 티켓 무효. 티켓은 해시만 저장 | 11/22 |
+| D21 | ~~다시 입장 대기 티켓~~ | **폐지(11/28 · D25)**. 이미 입장한 학번이 토큰 없이 오면 토큰 대신 대기 티켓을 주고 교수자가 다시 수락하던 방식 | 11/22 |
 | D22 | 결제 → 개설 | `POST /payments`(NEW)로 클래스 미연결 이용권을 만들고 `POST /classes`가 그 결제로 개설. 기간은 개설 때 채움 | 11/22 |
 | D23 | 테스트 모양 | 모든 언어 `{input, expected_output}`(표준 입력 → 표준 출력). 출력은 줄 끝 공백 · 마지막 줄바꿈을 무시하고 비교 | 11/23 |
 | D24 | 배포 후 수정 | 문항 · 언어는 잠금, 제목 · 과목 · 대상 · 설명 · 마감 · AI 정책만 수정. 결과 공개 후 전부 잠금 | 11/23 |
+| D25 | 학번으로 다시 입장 | 이미 입장한 학번이 다시 오면(탭을 닫았거나 다른 기기) **그 학번 계정의 토큰을 바로** 준다. 참여 상태는 그대로(수락됨이면 바로 입장, 대기 중이면 대기, 거절이면 새 요청). 기록 동의는 처음 한 번만. 학번을 아는 사람이 그 학생으로 들어올 수 있다는 약점은 감수하고, 고도화 때 학생 계정 · LMS 연동으로 바꾼다. 다시 입장 티켓 컬럼(`reentry_*`)은 모델에서 뺀다(기존 DB에 남은 칸은 쓰지 않음) | 11/28 |
 
 ## 다른 문서에 반영할 것
 - ~~`api-contract.md`·`error-handling.md`: `usage_limit`, `student_no`, 시작 날짜, `CLASS_NOT_STARTED`, 테스트 배열, `pasted` 제거~~ → 반영함(11/21)

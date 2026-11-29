@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { listMyClasses } from '../../api/classes'
 import { session } from '../../api/client'
-import { clearReentryTicket, getMyEnrollment, joinClass, type JoinResult } from '../../api/enrollments'
+import { getMyEnrollment, joinClass, type JoinResult } from '../../api/enrollments'
 import ConsentCard from './ConsentCard'
 
 const STATUS_TEXT = {
@@ -35,6 +35,7 @@ export default function JoinFlow({ framed = true, onApproved }: Props) {
   const [approved, setApproved] = useState(false)
   const approve = (r: JoinResult) => {
     if (onApproved) onApproved(r.class_id)
+    else if (r.consented) navigate('/student/classes') // 동의는 처음 한 번만
     else setApproved(true)
   }
   const join = useMutation({
@@ -49,7 +50,6 @@ export default function JoinFlow({ framed = true, onApproved }: Props) {
     onSuccess: (r) => r.status === 'APPROVED' && joined && approve(joined),
   })
   const retype = () => {
-    clearReentryTicket()
     setJoined(null)
     check.reset()
     join.reset()

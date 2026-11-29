@@ -23,7 +23,3 @@ class Enrollment(TimestampMixin, Base):
     decided_at: Mapped[datetime | None] = mapped_column(KstDateTime())
     consented_at: Mapped[datetime | None] = mapped_column(KstDateTime())
     removed_at: Mapped[datetime | None] = mapped_column(KstDateTime())
-    # 다시 입장 대기 티켓(schema D21). 원문은 저장하지 않고 SHA-256 해시만
-    reentry_ticket_hash: Mapped[str | None] = mapped_column(String(64))
-    reentry_requested_at: Mapped[datetime | None] = mapped_column(KstDateTime())
-    reentry_approved_at: Mapped[datetime | None] = mapped_column(KstDateTime())

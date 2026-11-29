@@ -29,24 +29,14 @@ class JoinOut(BaseModel):
     class_id: int
     class_name: str
     status: EnrollmentStatus
-    access_token: str | None  # 다시 입장 요청이면 null — 대신 reentry_ticket
-    reentry_ticket: str | None = None
-
-
-class ReentryBody(BaseModel):
-    ticket: str = Field(min_length=1, max_length=100)
-
-
-class ReentryOut(BaseModel):
-    status: EnrollmentStatus
-    access_token: str | None
+    access_token: str
+    consented: bool  # 이미 기록 안내에 동의했으면 동의 화면을 건너뛴다
 
 
 class JoinRequestOut(BaseModel):
     seq: int
     student_no: str
     requested_at: datetime
-    is_reentry: bool
 
 
 class DecisionBody(BaseModel):

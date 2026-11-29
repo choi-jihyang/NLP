@@ -19,14 +19,12 @@ export type Role = 'TEACHER' | 'STUDENT'
  * 로그인 · 입장 토큰.
  * - 교수자: 탭마다 따로 둔다(sessionStorage) — 시연 때 교수자 탭과 학생 탭을 한 브라우저에서 같이 쓰기 위해.
  * - 학생: 브라우저에 남긴다(localStorage) — 탭이나 브라우저를 닫았다 열어도 로그아웃하기 전까지 입장 상태가 유지된다.
- *   토큰은 클래스 이용 기간까지 유효하다. 다른 브라우저 · 기기에서는 여전히 다시 입장(대기 티켓, schema D21).
+ *   토큰은 클래스 이용 기간까지 유효하다. 다른 브라우저 · 기기에서는 같은 코드 · 학번으로 다시 들어온다(schema D25).
  * 이 탭에 교수자 로그인이 있으면 그것을 먼저 쓴다.
  */
 const TOKEN_KEY = 'tg.access_token'
 const ROLE_KEY = 'tg.role'
 const USER_KEY = 'tg.user'
-/** 학생 참여 요청 대기 · 다시 입장 티켓 (api/enrollments.ts가 쓴다). 학생 토큰처럼 localStorage */
-export const REENTRY_TICKET_KEY = 'tg.reentry_ticket'
 
 /** 로그인한 교수자 이름 · 이메일. 헤더 · 마이페이지에 쓴다(새 API 없이 로그인 응답을 저장) */
 export type SessionUser = { name: string; email: string }
@@ -94,7 +92,6 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 function expire() {
   const role = session.role()
   session.clear()
-  if (role === 'STUDENT') localStorage.removeItem(REENTRY_TICKET_KEY)
   window.location.assign(role === 'STUDENT' ? '/student/join?expired=1' : '/login?expired=1')
 }
 
