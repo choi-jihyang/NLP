@@ -77,3 +77,4 @@ class MyAssignmentOut(BaseModel):
     submitted: int
     total: int
     score_text: str | None
+    finished_at: datetime | None  # 끝난 시각: 이해 확인 제출 시각, 없으면 결과 공개 시각. 있으면 "끝난 과제"

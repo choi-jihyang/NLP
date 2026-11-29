@@ -307,10 +307,15 @@ def test_me_classes_lists_published_assignments_with_status(client: TestClient, 
                                                                                              None)
     _submit_all(client, student, aid, qids)
     client.post(f"{base(aid)}/submission/finalize", headers=student)
-    assert client.get("/api/me/classes", headers=student).json()[0]["assignments"][0]["status"] == "FINALIZED"
+    row = client.get("/api/me/classes", headers=student).json()[0]["assignments"][0]
+    assert (row["status"], row["finished_at"]) == ("FINALIZED", None)
+    check = {"explanation": "자리값을 곱해 더했어요", "answers": []}
+    assert client.post(f"/api/assignments/{aid}/understanding-check", json=check, headers=student).status_code == 200
+    row = client.get("/api/me/classes", headers=student).json()[0]["assignments"][0]
+    assert row["status"] == "FINALIZED" and row["finished_at"]  # 이해 확인까지 냄 → 끝난 과제(결과 공개 전)
     client.post(f"/api/assignments/{aid}/release", headers=teacher)
     row = client.get("/api/me/classes", headers=student).json()[0]["assignments"][0]
-    assert row["status"] == "RELEASED" and row["score_text"].startswith("40/75점")
+    assert row["status"] == "RELEASED" and row["score_text"].startswith("40/75점") and row["finished_at"]
 
 
 def test_concurrent_first_requests_do_not_500(tmp_path):

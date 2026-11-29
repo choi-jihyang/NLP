@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.enums import AnswerStatus, EnrollmentStatus
-from app.models import Answer, Assignment, Enrollment, Question, Submission
+from app.models import Answer, Assignment, Enrollment, Question, Submission, UnderstandingCheck
 from app.schemas.ai_policy import AiPolicy
 from app.schemas.enrollments import MyAssignmentOut
 from app.schemas.student_assignments import HINT_MODE_LABEL
@@ -25,6 +25,9 @@ def my_assignments(db: Session, enrollment: Enrollment) -> list[MyAssignmentOut]
                                                  Submission.enrollment_id == enrollment.seq))
         answers = list(db.scalars(select(Answer).where(Answer.submission_id == sub.seq))) if sub else []
         released = a.results_released_at is not None
+        checked_at = db.scalar(
+            select(UnderstandingCheck.submitted_at).where(UnderstandingCheck.submission_id == sub.seq)
+        ) if sub else None
         status = "RELEASED" if released else ("FINALIZED" if sub and sub.finalized_at else "IN_PROGRESS")
         score_text = None
         if released:
@@ -35,5 +38,6 @@ def my_assignments(db: Session, enrollment: Enrollment) -> list[MyAssignmentOut]
             seq=a.seq, title=a.title, language=a.language.value, status=status, due_at=a.due_at,
             hint_mode=policy.hint_mode.value, hint_mode_label=HINT_MODE_LABEL[policy.hint_mode],
             submitted=sum(x.status is AnswerStatus.SUBMITTED for x in answers), total=total, score_text=score_text,
+            finished_at=checked_at or a.results_released_at,
         ))
     return out
