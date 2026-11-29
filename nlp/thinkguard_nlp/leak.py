@@ -19,6 +19,15 @@ CHUNK_WITH_RETURN = 3
 CHUNK_ANY = 5
 """빈칸 없는 코드 문장이 이만큼이면 return이 없어도 완성 코드로 본다"""
 
+_C_FUNCTION = re.compile(
+    r"(?m)^\s*(?:(?:static|inline|const|unsigned|signed)\s+)*"
+    r"(?:void|int|long|short|char|float|double|size_t|bool)\s*\**\s*"
+    r"[A-Za-z_]\w*\s*\([^;{}]*\)\s*\{"
+)
+_C_COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+_C_STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+_C_ACTION = re.compile(r"\breturn\b|\b(?:printf|scanf|puts|fputs|putchar|malloc|free)\s*\(")
+
 
 def check_leak(reply: str, history: list[dict[str, str]]) -> dict[str, Any]:
     """LLM 답변에 정답·완성 코드가 들어 있는지 검사한다.
@@ -43,6 +52,8 @@ def check_leak(reply: str, history: list[dict[str, str]]) -> dict[str, Any]:
 def _reasons(text: str, history: list[dict[str, str]]) -> list[str]:
     units = code_units(text)
     reasons = [r for r in _unit_reasons(units) if r]
+    if _has_complete_c_function(text):
+        reasons.append("complete_function")
     if any(is_answer_expr(line) for line in text.splitlines()):
         reasons.append("answer_expression")
 
@@ -56,6 +67,24 @@ def _reasons(text: str, history: list[dict[str, str]]) -> list[str]:
         if _is_complete_function(merged) or _filled_blank(past_units, units):
             reasons.append("accumulated")
     return reasons
+
+
+def _has_complete_c_function(text: str) -> bool:
+    """본문이 있는 완성 C 함수는 Python 코드 줄 분석과 별도로 막는다."""
+    source = _C_STRING.sub("''", _C_COMMENT.sub("", text))
+    for match in _C_FUNCTION.finditer(source):
+        depth = 1
+        for end in range(match.end(), len(source)):
+            if source[end] == "{":
+                depth += 1
+            elif source[end] == "}":
+                depth -= 1
+                if depth == 0:
+                    body = source[match.end():end]
+                    if not BLANK.search(body) and (_C_ACTION.search(body) or body.count(";") >= 2):
+                        return True
+                    break
+    return False
 
 
 def _unit_reasons(units: list[list[Line]]) -> list[str | None]:

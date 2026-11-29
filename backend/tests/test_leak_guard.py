@@ -120,6 +120,27 @@ def test_blocks_unfenced_full_function():
     assert_blocked(reply(UNFENCED_FULL), UNFENCED_FULL)
 
 
+@pytest.mark.parametrize("draft", [
+    '```c\n#include <stdio.h>\nint main(void) {\n int n;\n scanf("%d", &n);\n printf("%d", n * 2);\n return 0;\n}\n```',
+    'int double_value(int n) {\n return n * 2;\n}',
+])
+def test_blocks_complete_c_function(draft):
+    out = reply(draft, mode=NEXT_STEP)
+    assert_blocked(out, draft, ResponseMode.NEXT_STEP)
+    assert "complete_function" in out.leak_reasons
+
+
+@pytest.mark.parametrize("draft", [
+    '```c\nint main(void) {\n int n = ____;\n printf("%d", n);\n return 0;\n}\n```',
+    '다음 단계에서는 `printf("%d", n);`처럼 값을 출력해 보세요.',
+    '```c\nint main(void) {\n int n;\n // 여기서 직접 입력과 출력을 작성해 보세요\n}\n```',
+])
+def test_allows_incomplete_c_hint(draft):
+    out = reply(draft, mode=NEXT_STEP)
+    assert not out.leak_blocked
+    assert out.text == draft
+
+
 def test_blocks_filled_version_next_to_blank_version():
     out = reply(BLANK_AND_FILLED)
     assert_blocked(out, BLANK_AND_FILLED)

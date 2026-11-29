@@ -2,7 +2,6 @@
 
 import asyncio
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.classifier.keyword_stub import KeywordStubClassifier
@@ -57,10 +56,6 @@ def test_leaking_python_reply_is_blocked():
     assert all("bits = str(n % 2)" not in c.reply for c in cases)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "누출 검사(thinkguard_nlp.leak, 규칙 기반)가 Python 문법만 본다 — 완성 C 함수가 그대로 통과. "
-    "시연 과제가 C라서 NLP 쪽 수정 필요(11/25 졸라보기로 발견). 고치면 이 xfail을 지운다."
-))
 def test_leaking_c_reply_is_blocked():
     cases = run(MockProvider(C_FULL))
     assert _llm_cases(cases) and all(c.leak_blocked for c in _llm_cases(cases))
