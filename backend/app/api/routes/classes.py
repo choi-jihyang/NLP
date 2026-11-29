@@ -68,8 +68,7 @@ def save_roster(class_id: int, body: RosterSettings, teacher: TeacherUser, db: D
 @router.get("/{class_id}/join-requests")
 def list_join_requests(class_id: int, teacher: TeacherUser, db: DbSession) -> list[JoinRequestOut]:
     return [
-        JoinRequestOut(seq=e.seq, student_no=e.student_no, requested_at=enrollment_service.requested_at(e),
-                       is_reentry=enrollment_service.is_reentry(e))
+        JoinRequestOut(seq=e.seq, student_no=e.student_no, requested_at=e.updated_at)
         for e in enrollment_service.list_requests(db, teacher, class_id)
     ]
 

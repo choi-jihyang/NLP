@@ -38,7 +38,7 @@ export function useTeacherOverview() {
       if (n > 0) todos.push({ kind: 'GRADING', title: `간단 제작 채점 ${n}건`, meta: `${info.name} · ${a.title}`, to: `${base}/assignments/${a.seq}/grading` })
     }
     if (reqs.length > 0) {
-      const who = reqs.map((r) => r.student_no + (r.is_reentry ? '(다시 입장)' : '')).join(', ')
+      const who = reqs.map((r) => r.student_no).join(', ')
       todos.push({ kind: 'JOIN', title: `참여 요청 ${reqs.length}건`, meta: `${info.name} · ${who}`, to: `${base}/students` })
     }
     for (const a of items) {
