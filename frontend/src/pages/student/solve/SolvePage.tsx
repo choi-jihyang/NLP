@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 
 import { LANGUAGE_LABEL } from '../../../api/client'
@@ -12,9 +12,10 @@ import { usePasteLog } from '../../../hooks/usePasteLog'
 import { useSubmission } from '../../../hooks/useSubmission'
 import ChatPanel from './ChatPanel'
 import { chatLock } from './chatLock'
-import FinalizeBar from './FinalizeBar'
 import QuestionCard from './QuestionCard'
 import QuestionNav from './QuestionNav'
+import StepActions from './StepActions'
+import { nextUnsubmitted, useAutoAdvance } from './useAutoAdvance'
 
 /** 학생: 과제 풀이 (왼쪽 문항 · 오른쪽 학습 AI) */
 export default function SolvePage() {
@@ -32,6 +33,8 @@ export default function SolvePage() {
   const qid = q?.seq ?? null
   const { chat, send } = useChat(assignmentId, qid)
   const paste = usePasteLog(qid, assignment.data?.external_signal_enabled ?? false)
+  const go = useCallback((i: number) => setParams({ q: String(i) }, { replace: true }), [setParams])
+  useAutoAdvance(questions, submission?.answers, index, go)
 
   if (!assignment.data || !submission || !q || qid == null) {
     return (
@@ -49,6 +52,9 @@ export default function SolvePage() {
   const busy = submit.isPending || conceptCheck.isPending || cancelCheck.isPending || finalize.isPending || run.isPending
   const submittedCount = questions.filter((x) => submission.answers[x.seq]?.status === 'SUBMITTED').length
   const finalized = submission.finalized
+  const last = index === questions.length - 1
+  const target = last ? nextUnsubmitted(questions, submission.answers, index) : index + 1
+  const next = target === null ? null : { label: last ? '안 낸 문항으로 →' : '다음 문항 →', onGo: () => go(target) }
 
   return (
     <>
@@ -56,23 +62,12 @@ export default function SolvePage() {
         back={{ to: '/student/classes', label: '내 과제' }}
         title={a.title}
         sub={`${a.course} · ${LANGUAGE_LABEL[a.language]} · 마감 ${formatDue(a.due_at)}`}
-        actions={
-          <>
-            {a.external_signal_enabled && (
-              <span className="notice">붙여넣기는 길이와 시점만 기록해요. 내용은 저장하지 않아요.</span>
-            )}
-            <label className="check note">
-              <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
-              판별 과정 표시 (시연용)
-            </label>
-          </>
-        }
       >
         <QuestionNav
           questions={questions}
           answers={submission.answers}
           current={index}
-          onSelect={(i) => setParams({ q: String(i) }, { replace: true })}
+          onSelect={go}
         />
       </PageHead>
       <main className="wrap page">
@@ -91,6 +86,16 @@ export default function SolvePage() {
           onConceptAnswer={(body) => conceptCheck.mutate({ questionId: qid, body })}
           onConceptCancel={() => cancelCheck.mutate(qid)}
           onPaste={paste}
+          footer={
+            <StepActions
+              assignmentId={assignmentId}
+              next={next}
+              allDone={submittedCount === questions.length}
+              finalized={finalized}
+              busy={busy}
+              onFinalize={() => finalize.mutate()}
+            />
+          }
         />
         <ChatPanel
           index={index}
@@ -100,18 +105,11 @@ export default function SolvePage() {
           lock={chatLock(q, answer, finalized)}
           sending={send.isPending}
           debug={debug}
+          onDebugChange={setDebug}
           onSend={(body) => send.mutate(body)}
           onPaste={paste('CHAT')}
         />
       </div>
-      <FinalizeBar
-        assignmentId={assignmentId}
-        submitted={submittedCount}
-        total={questions.length}
-        finalized={finalized}
-        busy={busy}
-        onFinalize={() => finalize.mutate()}
-      />
       {(submit.error || conceptCheck.error || finalize.error || send.error) && (
         <p className="error-text">{(submit.error ?? conceptCheck.error ?? finalize.error ?? send.error)?.message}</p>
       )}

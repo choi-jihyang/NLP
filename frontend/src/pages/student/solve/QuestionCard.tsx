@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import type { AnswerState, ConceptReply, RunResult, StudentQuestion } from '../../../api/submissions'
 import type { PasteField } from '../../../api/pasteEvents'
@@ -22,6 +22,8 @@ type Props = {
   onConceptAnswer: (body: ConceptReply) => void
   onConceptCancel: () => void
   onPaste: (field: PasteField) => (length: number) => void
+  /** 카드 맨 아래 버튼 자리(다음 문항 · 최종 제출) */
+  footer?: ReactNode
 }
 
 /** 왼쪽 문항 카드: 문제, 답 입력, 공개 테스트 실행, 제출, 제출 전 개념 확인 */
@@ -97,6 +99,7 @@ export default function QuestionCard(props: Props) {
         </div>
       )}
       <SubmittedNote answer={answer} changed={changed} finalized={finalized} />
+      {props.footer}
     </section>
   )
 }
