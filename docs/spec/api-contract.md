@@ -60,7 +60,7 @@
 | GET | `/classes/{class_id}/ai-defaults` | T | → `AiPolicy` 새 과제에 미리 채울 정책 ✅ | `getAiDefaults` |
 | PUT | `/classes/{class_id}/ai-defaults` | T | `AiPolicy` → `AiPolicy` (`prompt_mode`는 항상 `FORM`, 이미 만든 과제에는 적용 안 함) ✅ | `saveAiDefaults` |
 | GET | `/classes/{class_id}/students` | T | → `{seq, student_no}[]` 승인된 학생(`seq` = 학생 계정) ✅ | `listStudents` |
-| GET | `/me/classes` | S | → `{class_id, class_name, student_no, enrollment_status, assignments}[]` 승인·대기 중인 클래스. `assignments`는 ④ 과제 API 전까지 `[]` ✅ | `listMyClasses` |
+| GET | `/me/classes` | S | → `{class_id, class_name, student_no, enrollment_status, assignments}[]` 승인·대기 중인 클래스. `assignments` = `{seq, title, language, status: IN_PROGRESS\|FINALIZED\|RELEASED, due_at, hint_mode, hint_mode_label, submitted, total, score_text, finished_at}[]`. `finished_at` = 끝난 시각(이해 확인 제출 시각, 없으면 결과 공개 시각). 있으면 화면의 "끝난 과제"로 간다(11/29) ✅ | `listMyClasses` |
 | POST | `/enrollments` | 공개(학생 토큰 있으면 사용) | `{invite_code, student_no}` → `{class_id, class_name, status: APPROVED\|PENDING, access_token, consented}`. 명단에서 사용 중(`is_use`)이거나 `OPEN`이면 바로 `APPROVED`, 아니면 `PENDING`. **다시 입장**: 이미 입장한 학번이 토큰 없이(또는 다른 계정으로) 오면 그 학번 계정의 토큰을 바로 준다. 참여 상태는 그대로(거절이면 새 요청 `PENDING`) (schema D25). `consented` = 이미 기록 안내에 동의했는지(true면 동의 화면을 건너뛴다). 오류: `INVITE_CODE_INVALID`, `CLASS_NOT_STARTED`, `CLASS_EXPIRED`, `CLASS_FULL`, `ALREADY_ENROLLED`(같은 클래스 다른 학번), 내보낸 학번·교수자 토큰이면 `FORBIDDEN` ✅ | `joinClass` |
 | GET | `/enrollments/{class_id}/me` | S | → `{status}` 참여 요청이 수락됐는지 확인 ✅ | `getMyEnrollment` |
 | POST | `/enrollments/{class_id}/consent` | S | → `{ok}` 기록 열람·붙여넣기 기록 안내 동의(승인된 참여만) ✅ | `acceptConsent` |

@@ -29,6 +29,8 @@ export type MyAssignment = {
   total: number
   /** 결과가 공개된 뒤에만 채워진다 */
   score_text: string | null
+  /** 끝난 시각(이해 확인 제출, 없으면 결과 공개). 있으면 "끝난 과제"로 보인다 */
+  finished_at: string | null
 }
 
 export type MyClass = {
