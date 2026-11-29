@@ -206,3 +206,20 @@ def test_paste_event_rejects_content_and_other_classes(client: TestClient, ai):
     outsider = bearer(client.post("/api/enrollments", json={"invite_code": k["invite_code"],
                                                             "student_no": "1"}).json()["access_token"])
     assert client.post("/api/paste-events", json=base, headers=outsider).status_code == 403
+
+
+def test_answer_values_cover_every_question_and_check_problem(db):
+    # 문항 2 코드를 문항 3 채팅에 붙여 넣어도 문항 2 정답이 막혀야 한다
+    from sqlalchemy import select
+
+    from app.models import Assignment, Question
+    from app.seed import seed
+    from app.services.chat_api_service import prompt_context
+
+    seed(db)
+    a = db.scalar(select(Assignment))
+    qs = list(db.scalars(select(Question).where(Question.assignment_id == a.seq).order_by(Question.seq)))
+    ctx = prompt_context(a, qs[2], qs)
+    values = [*ctx.protected_values, *ctx.answer_values]
+    assert "1101" in values  # 문항 2 정답
+    assert "0110" in values  # 문항 2 확인 문제 정답

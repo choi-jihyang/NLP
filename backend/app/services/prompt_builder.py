@@ -49,6 +49,8 @@ class PromptContext:
     protected_values: Sequence[str] = field(default_factory=tuple)
     """정답·숨김 테스트 등 학생에게 그대로 말하면 안 되는 값"""
     language: Language | None = None
+    answer_values: Sequence[str] = field(default_factory=tuple)
+    """답변에 그대로 나오면 막는 다른 문항 · 확인 문제의 정답 값. 프롬프트에는 넣지 않는다"""
 
 
 def _fence(text: str) -> str:

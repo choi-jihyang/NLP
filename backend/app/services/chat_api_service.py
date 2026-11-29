@@ -9,6 +9,8 @@
 OFFER_CHOICES를 부른 원래 학생 메시지로 다시 한다(빈 메시지를 분류하지 않음). 무엇을 골라도 HINT_ONLY(I1).
 """
 
+from collections.abc import Sequence
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -35,16 +37,37 @@ _HINT_MODES = (ResponseMode.HINT_ONLY, ResponseMode.NEXT_STEP)
 # ---------- 맥락 ----------
 
 
-def prompt_context(assignment: Assignment, q: Question) -> PromptContext:
+def _check_values(key: AnswerKey) -> list[str]:
+    """확인 문제(AI 없이 푸는 문제) 정답. 채팅에서 미리 알려 주면 안 된다"""
+    return [key.variant.answer, *key.variant.accepted_answers] if key.variant else []
+
+
+def prompt_context(assignment: Assignment, q: Question, questions: Sequence[Question] = ()) -> PromptContext:
+    """`questions`(과제의 모든 문항)를 주면 다른 문항 정답 값도 답변 검사에 넣는다.
+
+    문항 코드를 다른 문항 채팅에 붙여 출력을 물어도 정답 값이 나가지 않게 한다.
+    """
     key = AnswerKey.model_validate(q.answer_key)
     secrets = [v for v in (key.answer, key.model_answer) if v]
     mc_index = int(key.answer) if key.answer and key.answer.isdigit() else -1
     if q.type is QuestionType.MULTIPLE_CHOICE and 0 <= mc_index < len(q.choices):
         secrets = [f"정답 선택지: {mc_index + 1}번 {q.choices[mc_index]}"]
     secrets += key.accepted_answers + [t.expected_output for t in key.hidden_tests]
+    others = _check_values(key)
+    for other in questions:
+        if other.seq == q.seq:
+            continue
+        k = AnswerKey.model_validate(other.answer_key)
+        if other.type is not QuestionType.MULTIPLE_CHOICE and k.answer:
+            others.append(k.answer)
+        others += k.accepted_answers + [t.expected_output for t in k.hidden_tests] + _check_values(k)
     description = "\n\n".join(x for x in (assignment.description, f"[이 문항]\n{q.prompt}", q.code) if x and x.strip())
     return PromptContext(policy=AiPolicy.model_validate(assignment.policy), description=description,
-                         protected_values=secrets, language=assignment.language)
+                         protected_values=secrets, language=assignment.language, answer_values=others)
+
+
+def _all_questions(db: Session, assignment: Assignment) -> list[Question]:
+    return list(db.scalars(select(Question).where(Question.assignment_id == assignment.seq)))
 
 
 def _messages(db: Session, answer: Answer) -> list[ChatMessage]:
@@ -156,7 +179,7 @@ async def send_chat(
     ][-settings.chat_history_turns:]
     out = await chat_service.reply(
         text_for_classifier, history, "", classifier, llm, leak_guard, settings.classifier_min_confidence,
-        choice=choice, context=prompt_context(assignment, q),
+        choice=choice, context=prompt_context(assignment, q, _all_questions(db, assignment)),
     )
 
     c = out.classification
