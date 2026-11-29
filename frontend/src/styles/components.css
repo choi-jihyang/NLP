@@ -88,3 +88,8 @@ td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 .no-spin { -moz-appearance: textfield; appearance: textfield; }
 .no-spin::-webkit-outer-spin-button,
 .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* 내 리포트 객관식: 고르는 칸이 아니라 결과 표시 */
+.report-choice { cursor: default; align-items: center; }
+.report-choice.correct { border-color: var(--good); background: var(--good-soft); }
+.report-choice.wrong { border-color: var(--bad); background: var(--bad-soft); }

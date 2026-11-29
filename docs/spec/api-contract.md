@@ -131,7 +131,7 @@
 |---|---|---|---|---|
 | GET | `/assignments/{assignment_id}/understanding-check` | S | → `UnderstandingCheck` `{explain_prompt, explain_code, items[{question_id, type, prompt, code, choices}], submitted}` (최종 제출 후에만, 아니면 `CONFLICT`). 확인 문제의 정답은 없음. `variant_enabled`가 꺼져 있으면 `items: []` ✅ | `getUnderstandingCheck` |
 | POST | `/assignments/{assignment_id}/understanding-check` | S | `{explanation, answers[{question_id, value, confidence}]}` → `{submitted_at}`. 정오는 돌려주지 않음. 한 번만(두 번째는 `CONFLICT`), 목록에 없는 문항은 `VALIDATION_FAILED` ✅ | `submitUnderstandingCheck` |
-| GET | `/assignments/{assignment_id}/my-report` | S | → `{released: false, assignment_title}` 또는 `{released: true, …MyReport}`. 문장 칸은 규칙 기반 ✅ | `getMyReport` |
+| GET | `/assignments/{assignment_id}/my-report` | S | → `{released: false, assignment_title}` 또는 `{released: true, …MyReport}`. 문장 칸은 규칙 기반. `questions[]` = `{question_index, type, type_label, prompt, code, choices, my_answer, correct_answer, correct_choice, earned, points, result, feedback, hint_steps}` — 풀이 화면처럼 문제 · 내 답 · 정답을 보여 주기 위한 값(11/29). 숨김 테스트 입력 · 기대 출력은 보내지 않는다 ✅ | `getMyReport` |
 
 ### 리포트 · 채점 (교수자)
 | 메서드 | 경로 | 권한 | 요청 → 응답 | 프론트 함수 |

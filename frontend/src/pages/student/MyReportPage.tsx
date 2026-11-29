@@ -5,6 +5,7 @@ import { getMyReport, type ConceptStatus } from '../../api/reports'
 import { formatScore } from '../../components/format'
 import { PageHead } from '../../components/PageHead'
 import { QueryState } from '../../components/QueryState'
+import ReportQuestionCard from './ReportQuestionCard'
 
 const STATUS: Record<ConceptStatus, { label: string; tone: string }> = {
   CONFIRMED: { label: '이해 확인됨', tone: 'good' },
@@ -52,26 +53,8 @@ export default function MyReportPage() {
         <div className="tile"><p className="k">받은 힌트</p><p className="v">{r.hint_steps}<small> 단계</small></p></div>
       </div>
       <p className="flow">이 리포트는 확정 판정이 아니에요. 판단 근거를 함께 보여주고, 성적에 자동 반영하지 않아요.</p>
-      <section className="panel sec" style={{ marginBottom: 16 }}>
-        <h3>문항별 결과와 정답</h3>
-        <div className="tbl">
-          <table>
-            <thead>
-              <tr><th>문항</th><th>유형</th><th>내 결과</th><th>정답 · 풀이 방향</th></tr>
-            </thead>
-            <tbody>
-              {r.questions.map((q) => (
-                <tr key={q.question_index}>
-                  <td className="num">{q.question_index + 1}</td>
-                  <td>{q.type_label}</td>
-                  <td>{q.result}</td>
-                  <td>{q.correct_answer}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <div className="sec-h"><h2>문항별 결과와 정답</h2></div>
+      {r.questions.map((q) => <ReportQuestionCard key={q.question_index} q={q} />)}
       <div className="two">
         <section className="panel sec">
           <h3>개념별 상태</h3>
