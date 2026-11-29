@@ -22,6 +22,8 @@ type Props = {
   onConceptAnswer: (body: ConceptReply) => void
   onConceptCancel: () => void
   onPaste: (field: PasteField) => (length: number) => void
+  /** 이 과제가 붙여넣기 길이 · 시점을 기록하는지(외부 AI 신호) */
+  recordsPaste: boolean
   /** 카드 맨 아래 버튼 자리(다음 문항 · 최종 제출) */
   footer?: ReactNode
 }
@@ -31,6 +33,9 @@ export default function QuestionCard(props: Props) {
   const { index, question: q, answer, draft, finalized, busy, onDraftChange, onRun, onSubmit, onPaste } = props
   const [runResults, setRunResults] = useState<RunResult | null>(null)
   const [runError, setRunError] = useState<string | null>(null)
+  const [pastedCode, setPastedCode] = useState(false)
+  const isCode = q.type === 'CODE' || q.type === 'PROJECT'
+  const logAnswerPaste = onPaste('ANSWER')
   const checking = answer.status === 'AWAITING_CHECK'
   const editable = !finalized && !checking
   const submitted = answer.status === 'SUBMITTED'
@@ -58,8 +63,16 @@ export default function QuestionCard(props: Props) {
         value={finalized ? answer.content : draft}
         onChange={onDraftChange}
         disabled={!editable}
-        onPaste={onPaste('ANSWER')}
+        onPaste={(length) => {
+          logAnswerPaste(length)
+          if (isCode && length > 0) setPastedCode(true)
+        }}
       />
+      {editable && pastedCode && (
+        <p className="status wait" role="status">
+          코드는 직접 작성해 주세요.{props.recordsPaste && ' 붙여넣기는 길이와 시점이 기록돼요.'}
+        </p>
+      )}
       {editable && runError && <p className="error-text">{runError}</p>}
       {editable && runResults && (
         <div className="stack" style={{ gap: 6 }}>

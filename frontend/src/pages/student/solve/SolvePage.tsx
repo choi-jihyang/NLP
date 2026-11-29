@@ -28,7 +28,10 @@ export default function SolvePage() {
   const { submission, query, submit, conceptCheck, cancelCheck, finalize, run } = useSubmission(assignmentId)
 
   const questions = assignment.data?.questions ?? []
-  const index = Math.min(Number(params.get('q') ?? 0) || 0, Math.max(questions.length - 1, 0))
+  // 주소에 문항이 없으면(이어서 풀기) 아직 안 낸 첫 문항부터. 모두 냈으면 첫 문항
+  const firstOpen = questions.findIndex((x) => submission?.answers[x.seq]?.status !== 'SUBMITTED')
+  const asked = params.get('q')
+  const index = Math.min(asked === null ? Math.max(firstOpen, 0) : Number(asked) || 0, Math.max(questions.length - 1, 0))
   const q = questions[index]
   const qid = q?.seq ?? null
   const { chat, send } = useChat(assignmentId, qid)
@@ -86,6 +89,7 @@ export default function SolvePage() {
           onConceptAnswer={(body) => conceptCheck.mutate({ questionId: qid, body })}
           onConceptCancel={() => cancelCheck.mutate(qid)}
           onPaste={paste}
+          recordsPaste={a.external_signal_enabled}
           footer={
             <StepActions
               assignmentId={assignmentId}

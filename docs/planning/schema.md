@@ -220,7 +220,7 @@ class AnswerKey(BaseModel):
     hidden_tests: list[IOTest]      # 코드 작성: 숨김 테스트 [{input, expected_output}]
     rubric: list[str]               # 간단 제작 채점 기준
     model_answer: str | None        # 모범 답안
-    variant: Variant | None         # 이해 확인용 확인 문제 {type, prompt, code, choices, answer, accepted_answers}
+    variant: Variant | None         # 이해 확인용 확인 문제 {type, prompt, code, choices, answer, accepted_answers}. code가 비면 이해 확인 화면에 원 문항 code를 보여 준다
 ```
 - 🔒 값을 한 컬럼에 모은 이유: 학생용 조회는 `answer_key`를 **아예 읽지 않으면** 되므로, 직렬화 실수로 정답·숨김 테스트가 새는 일을 구조로 막는다.
 - 공개 테스트와 숨김 테스트를 다른 컬럼에 둔다. 한 배열에 `hidden` 표시로 섞지 않는다.
