@@ -24,18 +24,12 @@ from app.schemas.assignments import AnswerKey
 from app.schemas.chat import ChatState, ChatTrace, ChatTurn, ChatTurnOut, PasteBody
 from app.schemas.student_assignments import MAX_HINT_STEPS
 from app.services import chat_service
-from app.services.policy import USAGE_LIMIT_REPLY, HelpChoice, ResponseMode
+from app.services.policy import CHOICE_TEXT, USAGE_LIMIT_REPLY, HelpChoice, ResponseMode
 from app.services.prompt_builder import PromptContext
 from app.services.simulate_service import classification_label
 from app.services.submission_service import _answer, _context, _question
 
 _HINT_MODES = (ResponseMode.HINT_ONLY, ResponseMode.NEXT_STEP)
-CHOICE_TEXT = {
-    HelpChoice.FIRST_HINT: "첫 힌트만 받기",
-    HelpChoice.FEEDBACK: "내가 짠 코드 피드백 받기",
-    HelpChoice.ORIGINAL: "원래 질문 그대로 보내기",
-}
-"""도움 방식을 고른 학생 턴은 메시지가 비어 있어서 고른 방식 이름으로 보여 준다(화면 버튼 문구와 같음)"""
 
 
 # ---------- 맥락 ----------

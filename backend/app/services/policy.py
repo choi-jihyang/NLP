@@ -5,10 +5,16 @@ from dataclasses import dataclass
 from app.classifier.base import ClassificationResult
 from app.core.enums import HelpChoice, ResponseMode
 
-__all__ = ["HelpChoice", "PolicyDecision", "ResponseMode", "decide"]
+__all__ = ["CHOICE_TEXT", "HelpChoice", "PolicyDecision", "ResponseMode", "decide"]
 
 OFFER_CHOICES_REPLY = "완성된 답을 바로 받기보다, 아래에서 골라 볼래요?"
 """완성 답안 요청 + 시도 근거 없음: LLM 없이 도움 방식을 고르게 한다 (api-contract 채팅)"""
+CHOICE_TEXT = {
+    HelpChoice.FIRST_HINT: "첫 힌트만 받기",
+    HelpChoice.FEEDBACK: "내가 짠 코드 피드백 받기",
+    HelpChoice.ORIGINAL: "원래 질문 그대로 보내기",
+}
+"""도움 방식 버튼 문구(화면과 같음). 고른 학생 턴을 화면에 보여 줄 때와 LLM 대화에 넣을 때 쓴다"""
 USAGE_LIMIT_REPLY = "이 과제에서 쓸 수 있는 AI 도움 횟수를 모두 썼어요. 지금까지 받은 힌트로 직접 풀어 보세요."
 ASK_ATTEMPT_REPLY = "이미 시도한 부분이 있나요? 어디까지 풀어 봤는지 적어 주면 그다음 단계를 함께 생각해 볼게요."
 OFF_TOPIC_REPLY = "지금은 과제와 관련된 질문에만 도움을 줄 수 있어요. 문항에서 막힌 부분을 알려 주세요."

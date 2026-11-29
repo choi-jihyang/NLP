@@ -54,6 +54,10 @@ async def reply(
     else:
         system = prompt_builder.compose(base_prompt, decision.directive)
     turns = [*history, ChatTurn(role="student", content=message)]
+    if choice is not None:
+        # 원래 요청만 넘기면 LLM이 거절 문구만 되풀이한다. 도움 방식을 고른 대화까지 그대로 넘긴다
+        turns += [ChatTurn(role="assistant", content=policy.OFFER_CHOICES_REPLY),
+                  ChatTurn(role="student", content=policy.CHOICE_TEXT[choice])]
     try:
         draft = await llm.generate(system, turns)
     except httpx.HTTPError as exc:  # Ollama가 꺼져 있거나 시간 초과
