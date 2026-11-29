@@ -83,3 +83,8 @@ td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 .bar i.top { background: var(--bad); }
 .prog { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .prog i { display: block; height: 100%; background: var(--accent); }
+
+/* 숫자 칸의 위아래 화살표 숨기기 (채점 점수 칸) */
+.no-spin { -moz-appearance: textfield; appearance: textfield; }
+.no-spin::-webkit-outer-spin-button,
+.no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
