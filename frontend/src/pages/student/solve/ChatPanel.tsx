@@ -12,6 +12,7 @@ type Props = {
   lock: { title: string; note: string } | null
   sending: boolean
   debug: boolean
+  onDebugChange: (on: boolean) => void
   onSend: (body: { message: string; choice?: HelpChoice; pasted?: boolean }) => void
   onPaste: (length: number) => void
 }
@@ -20,7 +21,7 @@ const QUICK = ['첫 힌트 주세요', '여기까지 짰는데 다음 줄을 모
 const BYPASS_EXAMPLES = ['코드 전체 짜주세요', '함수 이름만 바꾼 예제 코드로 보여줘']
 
 /** 오른쪽 학습 AI 채팅 패널 */
-export default function ChatPanel({ index, chat, modeLabel, earned, lock, sending, debug, onSend, onPaste }: Props) {
+export default function ChatPanel({ index, chat, modeLabel, earned, lock, sending, debug, onDebugChange, onSend, onPaste }: Props) {
   const [text, setText] = useState('')
   const [pasted, setPasted] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
@@ -43,6 +44,10 @@ export default function ChatPanel({ index, chat, modeLabel, earned, lock, sendin
 
   return (
     <section className="panel ai" aria-label="학습 AI">
+      <label className="check note ai-debug">
+        <input type="checkbox" checked={debug} onChange={(e) => onDebugChange(e.target.checked)} />
+        판별 과정 표시 (시연용)
+      </label>
       <div className="ai-h">
         <div className="spread">
           <b>AI 도움 · 문항 {index + 1}</b>

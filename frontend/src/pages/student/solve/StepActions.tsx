@@ -3,29 +3,29 @@ import { Link } from 'react-router-dom'
 
 type Props = {
   assignmentId: number
-  submitted: number
-  total: number
+  /** 다음 문항 버튼 문구와 이동 위치. 갈 곳이 없으면 null */
+  next: { label: string; onGo: () => void } | null
+  allDone: boolean
   finalized: boolean
   busy: boolean
   onFinalize: () => void
 }
 
-/** 아래 진행 막대: 제출한 문항 수 · 최종 제출 · 이해 확인으로 이동 */
-export default function FinalizeBar({ assignmentId, submitted, total, finalized, busy, onFinalize }: Props) {
+/** 문항 아래 버튼 자리: 다음 문항 → (모두 내면) 최종 제출 → (최종 제출 뒤) 이해 확인으로 */
+export default function StepActions({ assignmentId, next, allDone, finalized, busy, onFinalize }: Props) {
   const [confirming, setConfirming] = useState(false)
-  const allDone = submitted === total
 
   if (finalized) {
     return (
-      <div className="panel spread foot-bar">
+      <div className="spread">
         <span className="note">최종 제출했어요. 결과는 교수자가 공개하면 볼 수 있어요.</span>
         <Link className="btn primary" to={`/student/assignments/${assignmentId}/check`}>이해 확인으로 →</Link>
       </div>
     )
   }
-  if (confirming) {
+  if (allDone && confirming) {
     return (
-      <div className="panel boxed foot-bar">
+      <div className="boxed stack" style={{ gap: 8 }}>
         <b>최종 제출할까요?</b>
         <span className="note">최종 제출하면 답을 더 고칠 수 없고 AI 도움도 닫혀요. 이어서 AI 없이 짧은 이해 확인(3~5분)을 해요.</span>
         <div className="row">
@@ -35,16 +35,18 @@ export default function FinalizeBar({ assignmentId, submitted, total, finalized,
       </div>
     )
   }
-  return (
-    <div className="panel spread foot-bar">
-      <span className="note">
-        {submitted} / {total}문항 제출 · 마감 전까지 고쳐서 다시 낼 수 있어요
-      </span>
-      {allDone ? (
+  if (allDone) {
+    return (
+      <div className="spread">
+        <span className="note">모든 문항을 냈어요. 최종 제출 전까지 고쳐서 다시 낼 수 있어요.</span>
         <button className="btn primary" onClick={() => setConfirming(true)}>최종 제출</button>
-      ) : (
-        <span className="note">모든 문항을 내면 최종 제출할 수 있어요.</span>
-      )}
+      </div>
+    )
+  }
+  if (!next) return null
+  return (
+    <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <button className="btn" onClick={next.onGo}>{next.label}</button>
     </div>
   )
 }
