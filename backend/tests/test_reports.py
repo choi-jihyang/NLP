@@ -13,7 +13,7 @@ WITH_VARIANTS = {
     "policy": {"concept_check_enabled": False, "variant_enabled": True},
     "questions": [
         {**ASSIGNMENT["questions"][0], "misconceptions": {"1": "자리값을 왼쪽부터 읽음"}, "variant": MC_VARIANT},
-        {**ASSIGNMENT["questions"][1], "variant": SA_VARIANT},
+        {**ASSIGNMENT["questions"][1], "code": "int n = 13;", "variant": SA_VARIANT},
         *ASSIGNMENT["questions"][2:],
     ],
 }
@@ -56,6 +56,8 @@ def test_understanding_check_only_after_finalize_and_hides_answers(client: TestC
     assert res.status_code == 200
     body = res.json()
     assert [i["question_id"] for i in body["items"]] == qids[:2]
+    # 확인 문제에 코드가 없으면("위 코드에서 …") 원래 문항 코드를 함께 보여 준다
+    assert [i["code"] for i in body["items"]] == ["", "int n = 13;"]
     assert "0110" not in res.text and '"answer"' not in res.text  # 정답 없음
     assert "print" in body["explain_code"] or "putchar" in body["explain_code"]  # 내 코드
     receipt = check(client, student, aid, qids)
