@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.core.enums import JoinMode, PlanCode
+from app.core.enums import JoinMode, PaymentKind, PlanCode
 from app.schemas.enrollments import normalize_student_no
 
 
@@ -37,6 +37,20 @@ class PaymentOut(BaseModel):
     class_id: int | None = None
     expires_at: datetime | None = None
     """EXTEND: 늘어난 만료 시각"""
+
+
+class PaymentHistoryOut(BaseModel):
+    """마이페이지 결제 내역 한 줄 (결제 목업 기록)"""
+
+    payment_seq: int
+    paid_at: datetime
+    kind: PaymentKind
+    plan: PlanCode
+    student_limit: int
+    amount: int
+    class_id: int | None
+    class_name: str | None
+    """연결된 클래스 이름. 개설 전 이용권이면 None"""
 
 
 class ClassCreate(BaseModel):

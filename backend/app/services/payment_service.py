@@ -1,12 +1,13 @@
 """결제 목업(NEW · EXTEND). 실제 결제 대행(PG) 연동 없음 — 항상 성공."""
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.clock import add_years
 from app.core.enums import PaymentKind, PlanCode
 from app.core.errors import AppError, ErrorCode
 from app.core.plans import PLANS
-from app.models import ClassPayment, User
+from app.models import ClassPayment, ClassRoom, User
 from app.services.access import approved_count, own_class
 
 
@@ -38,3 +39,14 @@ def extend_class(db: Session, teacher: User, class_id: int, plan: PlanCode) -> C
     db.add(payment)
     db.commit()
     return payment
+
+
+def list_payments(db: Session, teacher: User) -> list[tuple[ClassPayment, str | None]]:
+    """내 결제 기록(최신순)과 연결된 클래스 이름. 개설 전 이용권은 이름 None."""
+    query = (
+        select(ClassPayment, ClassRoom.name)
+        .outerjoin(ClassRoom, ClassRoom.seq == ClassPayment.class_id)
+        .where(ClassPayment.teacher_id == teacher.seq)
+        .order_by(ClassPayment.created_at.desc(), ClassPayment.seq.desc())
+    )
+    return [(payment, name) for payment, name in db.execute(query)]

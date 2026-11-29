@@ -47,7 +47,7 @@
 | POST | `/auth/login` | 공개 | `{email, password}` → `{access_token, user{seq, name, email, role}}`. 실패는 이유와 상관없이 `INVALID_CREDENTIALS`. 교수자 토큰 12시간 ✅ 구현됨 | `login` |
 
 ### 마이페이지 (v4 · 새 API 없음, 결정 11/27)
-- 교수자 마이페이지의 이름 · 이메일은 로그인 응답의 `user`를 이 탭(sessionStorage)에 저장해 둔 값으로 보여 준다. **이름 수정 · 비밀번호 변경 · 결제 내역 · 1년 연장은 화면만** 있다(저장 · 결제하지 않음, 결제 내역은 예시 데이터).
+- 교수자 마이페이지의 이름 · 이메일은 로그인 응답의 `user`를 이 탭(sessionStorage)에 저장해 둔 값으로 보여 준다. **이름 수정 · 비밀번호 변경은 화면만** 있다(저장하지 않음). 1년 연장은 `POST /payments` EXTEND, 결제 내역은 `GET /payments`로 실제 결제 목업 기록을 보여 준다(11/30 변경).
 - 이용 중인 클래스는 `GET /classes`, 학생 마이페이지는 `GET /me/classes`로 채운다.
 - 클래스 개설의 "결제하고 개설"은 화면에 결제 과정을 보이지 않고, 안에서 지금 API(`POST /payments` NEW → `POST /classes`)로 개설한 뒤 클래스 상세로 간다.
 
@@ -148,6 +148,7 @@
 |---|---|---|---|---|
 | GET | `/plans` | 공개 | → `Plan[]` `{code, name, student_limit, price}` ✅ | `listPlans` |
 | POST | `/payments` | T | `{plan, kind: "NEW"}` → **201** `{payment_seq, plan, student_limit, amount}` 클래스 미연결 이용권(schema D22). `{plan, kind: "EXTEND", class_id}` → **201** `{…, class_id, expires_at}` 내 클래스 1년 연장 · 요금제 변경(지금 학생 수보다 작으면 `CONFLICT`, 남의 클래스 `FORBIDDEN`). `class_id`는 EXTEND에만 ✅ | `payMock` |
+| GET | `/payments` | T | → `PaymentHistoryRow[]` `{payment_seq, paid_at, kind, plan, student_limit, amount, class_id, class_name}` 내 결제 기록만, 최신순. 개설 전 이용권은 `class_id` · `class_name`이 null ✅ | `listPaymentHistory` |
 
 - **실제 결제 대행(PG) 연동 코드는 넣지 않는다.** 항상 성공으로 처리한다.
 - 요금제(수익화 기획 기준, 클래스 하나 · 1년): `SMALL` 학생 50명 이하 90,000원 / `MEDIUM` 100명 이하 150,000원 / `LARGE` 200명 이하 250,000원. 기능은 같고 학생 수 상한만 다르다. 학생은 무료.
