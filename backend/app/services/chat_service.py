@@ -9,6 +9,7 @@ import httpx
 
 from app.classifier.base import ClassificationResult, Classifier
 from app.core.errors import AppError, ErrorCode
+from app.leak_guard.answer_values import find_answer_value
 from app.leak_guard.base import LeakGuard
 from app.llm.base import LLMProvider
 from app.schemas.chat import ChatTurn
@@ -68,9 +69,14 @@ async def reply(
 
     # 마지막 필터: 프롬프트가 뚫려도 정답·완성 코드는 학생에게 가지 않는다 (모든 LLM 모드에 적용)
     check = await leak_guard.check(draft, turns)  # 이번 학생 메시지까지 넘겨 학생이 보낸 빈칸과 비교한다
-    if check.leaked:
+    reasons = tuple(check.reasons)
+    if not check.leaked and context is not None:
+        # 정답 값(출력 예측 답 · 숨김 테스트 출력 등)이 그대로 있으면 막는다. 코드 모양 검사로는 못 잡는다
+        values = [*context.protected_values, *context.answer_values]
+        reasons = ("answer_value",) if find_answer_value(draft, values) else ()
+    if reasons:
         return ChatReply(
             policy.LEAK_BLOCKED_REPLY, decision.mode, result, used_llm=True,
-            leak_blocked=True, blocked_draft=draft, leak_reasons=tuple(check.reasons),
+            leak_blocked=True, blocked_draft=draft, leak_reasons=reasons,
         )
     return ChatReply(draft, decision.mode, result, used_llm=True)

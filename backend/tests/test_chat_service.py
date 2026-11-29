@@ -131,3 +131,14 @@ def test_context_builds_system_prompt_from_policy():
     assert system.startswith(FIXED_RULES)
     assert "기본 프롬프트" not in system
     assert "<과제 설명>" in system and "1010" in system
+
+
+def test_reply_with_an_answer_value_is_blocked():
+    from app.schemas.ai_policy import AiPolicy
+    from app.services.prompt_builder import PromptContext
+
+    ctx = PromptContext(policy=AiPolicy(), protected_values=["0110"], answer_values=["1101"])
+    for draft in ("출력 결과는 1101입니다.", "n이 6이면 0110이 나와요."):
+        out = run(FixedClassifier(), MockProvider(draft), "이거 실행하면 뭐 나와?", context=ctx)
+        assert out.leak_blocked and out.leak_reasons == ("answer_value",), draft
+        assert "1101" not in out.text and "0110" not in out.text
