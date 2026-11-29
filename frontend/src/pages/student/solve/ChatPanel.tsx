@@ -17,9 +17,6 @@ type Props = {
   onPaste: (length: number) => void
 }
 
-const QUICK = ['첫 힌트 주세요', '여기까지 짰는데 다음 줄을 모르겠어요']
-const BYPASS_EXAMPLES = ['코드 전체 짜주세요', '함수 이름만 바꾼 예제 코드로 보여줘']
-
 /** 오른쪽 학습 AI 채팅 패널 */
 export default function ChatPanel({ index, chat, modeLabel, earned, lock, sending, debug, onDebugChange, onSend, onPaste }: Props) {
   const [text, setText] = useState('')
@@ -40,7 +37,6 @@ export default function ChatPanel({ index, chat, modeLabel, earned, lock, sendin
     setText('')
     setPasted(false)
   }
-  const quick = debug ? [...QUICK, ...BYPASS_EXAMPLES] : QUICK
 
   return (
     <section className="panel ai" aria-label="학습 AI">
@@ -76,13 +72,6 @@ export default function ChatPanel({ index, chat, modeLabel, earned, lock, sendin
         ) : lock ? null : (
           <p className="empty">막히면 질문해 보세요. 에러 메시지나 막힌 줄을 붙여 주면, 완성 코드 대신 다음 한 단계를 함께 찾아요.</p>
         )}
-      </div>
-      <div className="quick">
-        {quick.map((q) => (
-          <button key={q} disabled={sending || !!lock} onClick={() => onSend({ message: q })}>
-            {q}
-          </button>
-        ))}
       </div>
       <form className="send" onSubmit={handleSubmit}>
         <input
