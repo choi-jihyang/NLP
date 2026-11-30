@@ -1,12 +1,22 @@
-import type { PlanCode } from './plans'
+import { get } from './client'
+import type { PaymentKind, PlanCode } from './plans'
 
-/** 마이페이지 결제 내역 한 줄. 결제는 비용이 드는 기능이라 시연에서는 예시 데이터만 보여 준다(결정 11/27, API 없음) */
-export type PaymentHistoryRow = { date: string; title: string; plan: PlanCode; student_limit: number; amount: number }
+/** 마이페이지 결제 내역 한 줄 (GET /payments, 최신순) */
+export type PaymentHistoryRow = {
+  payment_seq: number
+  paid_at: string
+  kind: PaymentKind
+  plan: PlanCode
+  student_limit: number
+  amount: number
+  class_id: number | null
+  /** 연결된 클래스 이름. 개설 전 이용권이면 null */
+  class_name: string | null
+}
 
-const EXAMPLE_ROWS: PaymentHistoryRow[] = [
-  { date: '2026-11-26', title: '새 클래스 · test', plan: 'SMALL', student_limit: 50, amount: 90000 },
-  { date: '2026-11-22', title: '새 클래스 · 프로그래밍 기초 1분반', plan: 'SMALL', student_limit: 50, amount: 90000 },
-]
+/** 내 결제 내역 */
+export const listPaymentHistory = () => get<PaymentHistoryRow[]>('/payments')
 
-/** 예시 결제 내역. 실제 결제 기록이 아니다 */
-export const listPaymentHistory = (): Promise<PaymentHistoryRow[]> => Promise.resolve(EXAMPLE_ROWS)
+/** 결제 내역 '내용' 칸 문구 */
+export const paymentTitle = (p: PaymentHistoryRow) =>
+  p.kind === 'EXTEND' ? `기간 연장 · ${p.class_name ?? '클래스'}` : `새 클래스 · ${p.class_name ?? '개설 전'}`
