@@ -91,7 +91,10 @@ def test_assignment_report_numbers_and_misconception_rows(client: TestClient, ru
     assert mc["kind"] == "CHOICE"
     picked = next(row for row in mc["rows"] if row["rate"] == 100)
     assert picked["note"] == "자리값을 왼쪽부터 읽음" and picked["correct"] is False
-    assert r["supplement"]["question_index"] == 0 and "자리값" in r["supplement"]["summary"]
+    # 오답률 30% 이상 문항마다 보충 제안(12/1): 문항 번호 · 오답률 · 문제 첫 줄. 문항 2는 정답이라 없음
+    sup = {x["question_index"]: x for x in r["supplements"]}
+    assert sup[0]["summary"] == "문항 1: 1011은?" and sup[0]["rate"] == 100
+    assert 1 not in sup
     assert [s["question_index"] for s in r["question_stats"]] == [0, 1, 2, 3]
     # 확인 문제가 없는 문항(코드 작성 · 간단 제작)은 0%가 아니라 null
     assert [s["variant_rate"] for s in r["question_stats"]] == [0, 100, None, None]
@@ -170,3 +173,24 @@ def test_my_report_other_class_forbidden(client: TestClient):
     outsider = bearer(client.post("/api/enrollments", json={"invite_code": k["invite_code"], "student_no": "9"})
                       .json()["access_token"])
     assert client.get(f"/api/assignments/{aid}/my-report", headers=outsider).status_code == 403
+
+
+@needs_gcc
+def test_report_question_stats_ai_use_and_hint_steps(client: TestClient, db, runner):  # noqa: F811
+    """문항별: AI에 질문한 학생 비율 · 힌트 단계별 학생 수(0단계부터 최대 단계까지, 12/1)."""
+    from sqlalchemy import select
+
+    from app.core.enums import ChatRole
+    from app.models import Answer, ChatMessage
+
+    teacher, student, aid, qids = setup(client)
+    finish(client, student, aid, qids)
+    a = db.scalar(select(Answer).where(Answer.question_id == qids[2]))
+    a.hint_step = 2
+    db.add_all([ChatMessage(answer_id=a.seq, role=ChatRole.STUDENT, content="어디서부터 볼까요?"),
+                ChatMessage(answer_id=a.seq, role=ChatRole.ASSISTANT, content="힌트")])
+    db.commit()
+    stats = client.get(f"/api/assignments/{aid}/report", headers=teacher).json()["question_stats"]
+    assert [s["ai_used_rate"] for s in stats] == [0, 0, 100, 0]
+    assert stats[2]["hint_counts"] == [0, 0, 1, 0]  # EARNED: 0~3단계
+    assert stats[0]["hint_counts"] == [1, 0, 0, 0]

@@ -83,7 +83,7 @@ def test_seed_demo_activity_fills_reports(client, db: Session):
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     report = client.get(f"/api/assignments/{assignment.seq}/report", headers=headers).json()
     assert report["submitted_count"] == 3
-    assert report["dependency"] and report["signals"] and report["supplement"]
+    assert report["dependency"] and report["signals"] and report["supplements"]
     grading = client.get(f"/api/assignments/{assignment.seq}/grading", headers=headers).json()
     assert len(grading) == 3 and all(g["score"] is None for g in grading)
     students = client.get(f"/api/classes/{assignment.class_id}/students", headers=headers).json()
