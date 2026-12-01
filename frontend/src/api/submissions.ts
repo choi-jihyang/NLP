@@ -77,6 +77,8 @@ export type Submission = {
   finalized: boolean
   /** 교수자가 결과를 공개했는지. 공개 전에는 점수·정답을 보여주지 않는다 */
   results_released: boolean
+  /** 서버가 시연 모드인지. 켜져 있으면 풀이 화면에 "처음부터 다시 (시연용)" 버튼이 보인다 */
+  demo: boolean
 }
 
 const base = (assignmentId: number) => `/assignments/${assignmentId}`
@@ -99,4 +101,6 @@ export const answerConceptCheck = (assignmentId: number, questionId: number, bod
 export const cancelConceptCheck = (assignmentId: number, questionId: number) =>
   del<Submission>(`${base(assignmentId)}/answers/${questionId}/concept-check`)
 /** 과제 최종 제출. 모든 문항을 낸 뒤에만 할 수 있다 */
+/** 시연용: 내 제출(답 · AI 대화 · 붙여넣기 · 개념 확인 · 이해 확인)을 지우고 처음 상태로 */
+export const resetMySubmission = (assignmentId: number) => del<Submission>(`${base(assignmentId)}/submission`)
 export const finalizeSubmission = (assignmentId: number) => post<Submission>(`${base(assignmentId)}/submission/finalize`)

@@ -31,6 +31,8 @@ class SubmissionOut(BaseModel):
     """문항 seq → 내 답. 아직 활동하지 않은 문항은 없다"""
     finalized: bool
     results_released: bool
+    demo: bool = False
+    """서버가 시연 모드(DEMO_TRACE)인지. 시연용 초기화 버튼을 보일지 정한다"""
 
 
 class RunBody(BaseModel):

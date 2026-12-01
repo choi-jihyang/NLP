@@ -11,6 +11,7 @@ import { useChat } from '../../../hooks/useChat'
 import { usePasteLog } from '../../../hooks/usePasteLog'
 import { useSubmission } from '../../../hooks/useSubmission'
 import ChatPanel from './ChatPanel'
+import DemoResetButton from './DemoResetButton'
 import { chatLock } from './chatLock'
 import QuestionCard from './QuestionCard'
 import QuestionNav from './QuestionNav'
@@ -25,7 +26,7 @@ export default function SolvePage() {
   const [debug, setDebug] = useState(false)
 
   const assignment = useQuery({ queryKey: ['student-assignment', assignmentId], queryFn: () => getStudentAssignment(assignmentId) })
-  const { submission, query, submit, conceptCheck, cancelCheck, finalize, run } = useSubmission(assignmentId)
+  const { submission, query, submit, conceptCheck, cancelCheck, finalize, reset, run } = useSubmission(assignmentId)
 
   const questions = assignment.data?.questions ?? []
   // 주소에 문항이 없으면(이어서 풀기) 아직 안 낸 첫 문항부터. 모두 냈으면 첫 문항
@@ -52,7 +53,7 @@ export default function SolvePage() {
     question_id: qid, content: '', status: 'DRAFT', submitted_at: null, submit_count: 0, hint_step: 0, concept_check: null,
   }
   const draft = drafts[qid] ?? (answer.content || q.starter_code)
-  const busy = submit.isPending || conceptCheck.isPending || cancelCheck.isPending || finalize.isPending || run.isPending
+  const busy = submit.isPending || conceptCheck.isPending || cancelCheck.isPending || finalize.isPending || run.isPending || reset.isPending
   const submittedCount = questions.filter((x) => submission.answers[x.seq]?.status === 'SUBMITTED').length
   const finalized = submission.finalized
   const last = index === questions.length - 1
@@ -65,6 +66,12 @@ export default function SolvePage() {
         back={{ to: '/student/classes', label: '내 과제' }}
         title={a.title}
         sub={`${a.course} · ${LANGUAGE_LABEL[a.language]} · 마감 ${formatDue(a.due_at)}`}
+        actions={submission.demo && !submission.results_released && (
+          <DemoResetButton
+            busy={busy}
+            onReset={() => reset.mutate(undefined, { onSuccess: () => { setDrafts({}); go(0) } })}
+          />
+        )}
       >
         <QuestionNav
           questions={questions}
@@ -114,8 +121,8 @@ export default function SolvePage() {
           onPaste={paste('CHAT')}
         />
       </div>
-      {(submit.error || conceptCheck.error || finalize.error || send.error) && (
-        <p className="error-text">{(submit.error ?? conceptCheck.error ?? finalize.error ?? send.error)?.message}</p>
+      {(submit.error || conceptCheck.error || finalize.error || reset.error || send.error) && (
+        <p className="error-text">{(submit.error ?? conceptCheck.error ?? finalize.error ?? reset.error ?? send.error)?.message}</p>
       )}
       </main>
     </>

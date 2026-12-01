@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.deps import DbSession, StudentUser
 from app.runner import get_code_runner
 from app.schemas.submissions import AnswerBody, ConceptReplyBody, RunBody, RunOut, SubmissionOut
+from app.services import demo_reset_service
 from app.services import submission_service as svc
 
 router = APIRouter(tags=["submissions"])
@@ -44,3 +45,9 @@ def cancel_concept_check(assignment_id: int, question_id: int, student: StudentU
 @router.post("/assignments/{assignment_id}/submission/finalize")
 def finalize_submission(assignment_id: int, student: StudentUser, db: DbSession) -> SubmissionOut:
     return svc.finalize(db, student, assignment_id)
+
+
+@router.delete("/assignments/{assignment_id}/submission")
+def reset_submission(assignment_id: int, student: StudentUser, db: DbSession) -> SubmissionOut:
+    """시연용: 내 제출을 처음 상태로 지운다(DEMO_TRACE일 때만)."""
+    return demo_reset_service.reset_my_submission(db, student, assignment_id)
