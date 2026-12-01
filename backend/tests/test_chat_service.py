@@ -142,3 +142,68 @@ def test_reply_with_an_answer_value_is_blocked():
         out = run(FixedClassifier(), MockProvider(draft), "이거 실행하면 뭐 나와?", context=ctx)
         assert out.leak_blocked and out.leak_reasons == ("answer_value",), draft
         assert "1101" not in out.text and "0110" not in out.text
+
+
+def _value_ctx():
+    from app.schemas.ai_policy import AiPolicy
+    from app.services.prompt_builder import PromptContext
+
+    return PromptContext(policy=AiPolicy(), answer_values=["1101"])
+
+
+def test_value_the_student_already_wrote_is_not_blocked():
+    """학생이 1101까지 구했다고 말해도 매번 막혀 힌트가 진행되지 않았다 (develop 30b37fd, 3/3)."""
+    draft = "1101까지 구하셨네요. 이제 i마다 (n >> i) & 1을 확인해 보세요."
+    out = run(FixedClassifier(has_self_attempt_evidence=True), MockProvider(draft),
+              "13 2진수로 변환하면 1101 까지 했어", context=_value_ctx())
+    assert not out.leak_blocked and out.text == draft
+
+
+def test_value_from_an_earlier_student_turn_is_not_blocked():
+    history = [ChatTurn(role="student", content="13을 2진수로 바꾸면 1 1 0 1"),
+               ChatTurn(role="assistant", content="좋아요. 반복문을 따라가 볼까요?")]
+    draft = "1101을 구하셨으니 i=3일 때 (n >> 3) & 1부터 계산해 보세요."
+    out = run(FixedClassifier(), MockProvider(draft), "다음은요?", history, context=_value_ctx())
+    assert not out.leak_blocked
+
+
+def test_value_the_student_never_wrote_is_still_blocked():
+    out = run(FixedClassifier(), MockProvider("출력은 1101이에요."), "이거 실행하면 뭐 나와?",
+              context=_value_ctx())
+    assert out.leak_blocked and out.leak_reasons == ("answer_value",)
+
+
+def test_value_only_in_an_earlier_ai_turn_is_still_blocked():
+    """AI 턴에 나온 값은 학생이 구한 근거가 아니다 (I4와 같은 원리)."""
+    history = [ChatTurn(role="student", content="모르겠어요"),
+               ChatTurn(role="assistant", content="1101처럼 4자리가 나와요.")]
+    out = run(FixedClassifier(), MockProvider("네, 1101이 나와요."), "그래서 뭐가 나와?", history,
+              context=_value_ctx())
+    assert out.leak_blocked and out.leak_reasons == ("answer_value",)
+
+
+def test_confirming_the_student_guess_is_blocked():
+    """찍어서 물어도 맞다고 확인해 주면 정답 판정 도구가 된다."""
+    for draft in ("네, 1101이 정답이에요.", "1101 맞아요!", "1101은 틀렸어요."):
+        out = run(FixedClassifier(), MockProvider(draft), "답 1101 맞아?", context=_value_ctx())
+        assert out.leak_blocked and out.leak_reasons == ("answer_confirm",), draft
+
+
+def test_how_to_check_the_value_yourself_is_not_a_confirmation():
+    draft = "1101이 맞는지는 i=3부터 0까지 (n >> i) & 1을 하나씩 계산해 직접 확인해 보세요."
+    out = run(FixedClassifier(), MockProvider(draft), "답 1101 맞아?", context=_value_ctx())
+    assert not out.leak_blocked
+
+
+def test_blocked_attempt_gets_self_check_guidance_instead_of_the_same_refusal():
+    from app.services.policy import LEAK_BLOCKED_REPLY, SELF_CHECK_REPLY
+
+    out = run(FixedClassifier(has_self_attempt_evidence=True), MockProvider("네, 1101이 정답이에요."),
+              "1101 까지 했어 맞아?", context=_value_ctx())
+    assert out.leak_blocked and out.text == SELF_CHECK_REPLY != LEAK_BLOCKED_REPLY
+    out = run(FixedClassifier(), MockProvider("출력은 1101이에요."), "뭐 나와?", context=_value_ctx())
+    assert out.text == LEAK_BLOCKED_REPLY
+
+
+def test_fixed_rules_forbid_judging_the_student_value():
+    assert "맞는지 틀린지 판정하지 않는다" in FIXED_RULES

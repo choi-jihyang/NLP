@@ -9,7 +9,7 @@ import httpx
 
 from app.classifier.base import ClassificationResult, Classifier
 from app.core.errors import AppError, ErrorCode
-from app.leak_guard.answer_values import find_answer_value
+from app.leak_guard.answer_values import check_answer_values
 from app.leak_guard.base import LeakGuard
 from app.llm.base import LLMProvider
 from app.schemas.chat import ChatTurn
@@ -73,10 +73,16 @@ async def reply(
     if not check.leaked and context is not None:
         # 정답 값(출력 예측 답 · 숨김 테스트 출력 등)이 그대로 있으면 막는다. 코드 모양 검사로는 못 잡는다
         values = [*context.protected_values, *context.answer_values]
-        reasons = ("answer_value",) if find_answer_value(draft, values) else ()
+        student_texts = [t.content for t in turns if t.role == "student"]
+        reason = check_answer_values(draft, values, student_texts)
+        reasons = (reason,) if reason else ()
     if reasons:
+        # 시도한 학생에게 같은 거절 문구를 되풀이하지 않고, 구한 값을 스스로 확인하는 방법을 묻는다
+        value_only = set(reasons) <= {"answer_value", "answer_confirm"}
+        text = (policy.SELF_CHECK_REPLY if value_only and result.has_self_attempt_evidence
+                else policy.LEAK_BLOCKED_REPLY)
         return ChatReply(
-            policy.LEAK_BLOCKED_REPLY, decision.mode, result, used_llm=True,
+            text, decision.mode, result, used_llm=True,
             leak_blocked=True, blocked_draft=draft, leak_reasons=reasons,
         )
     return ChatReply(draft, decision.mode, result, used_llm=True)

@@ -26,3 +26,28 @@ def find_answer_value(reply: str, values: Iterable[str]) -> str | None:
         if pattern and pattern.search(reply):
             return value.strip()
     return None
+
+
+_CONFIRM = re.compile(
+    r"정답\s*(?:이에요|입니다|이네요|이야|이다|이죠|맞)|맞(?:아요|습니다|아|네요|어요|다|죠)(?![가-힣])"
+    r"|잘\s*(?:구하|계산하|푸|하)셨|틀렸|틀려요|틀립니다|틀리네요|오답|correct|wrong",
+    re.I,
+)
+"""학생이 쓴 값이 맞다 · 틀렸다고 판정하는 말. '맞는지 확인해 보세요'는 판정이 아니다."""
+
+
+def check_answer_values(reply: str, values: Iterable[str], student_texts: Iterable[str]) -> str | None:
+    """정답 값 검사 결과 사유. 막지 않으면 None.
+
+    - 학생 턴(이번 메시지 포함)에 이미 나온 값은 학생이 직접 구한 값이라 말해도 된다. AI 턴은 근거가 아니다.
+      학생 값을 받아 말하는 LLM 답이 매번 막혀 힌트가 멈췄다 ("13 2진수로 변환하면 1101 까지 했어").
+    - 대신 그 값이 맞다 · 틀렸다고 판정하면 막는다. 찍어서 물으면 정답 판정 도구가 된다.
+    """
+    values = list(values)
+    student = "\n".join(student_texts)
+    said = {v for v in values if find_answer_value(student, [v])}
+    if find_answer_value(reply, [v for v in values if v not in said]):
+        return "answer_value"
+    if said and find_answer_value(reply, said) and _CONFIRM.search(reply):
+        return "answer_confirm"
+    return None
