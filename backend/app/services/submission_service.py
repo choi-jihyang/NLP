@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import now_kst
+from app.core.config import get_settings
 from app.core.enums import AnswerStatus, HintPenalty, Language, QuestionType
 from app.core.errors import AppError, ErrorCode
 from app.models import Answer, Assignment, ConceptCheckItem, Question, Submission, User
@@ -121,6 +122,7 @@ def submission_out(db: Session, assignment: Assignment, sub: Submission) -> Subm
     return SubmissionOut(
         assignment_id=assignment.seq, answers={a.question_id: _state(db, a) for a in answers},
         finalized=sub.finalized_at is not None, results_released=assignment.results_released_at is not None,
+        demo=get_settings().demo_trace,
     )
 
 

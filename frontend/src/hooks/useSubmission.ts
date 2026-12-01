@@ -5,6 +5,7 @@ import {
   cancelConceptCheck,
   finalizeSubmission,
   getMySubmission,
+  resetMySubmission,
   runPublicTests,
   submitAnswer,
   type ConceptReply,
@@ -30,7 +31,15 @@ export function useSubmission(assignmentId: number) {
   })
   const cancelCheck = useMutation({ mutationFn: (questionId: number) => cancelConceptCheck(assignmentId, questionId), onSuccess })
   const finalize = useMutation({ mutationFn: () => finalizeSubmission(assignmentId), onSuccess })
+  // 시연용 초기화: 대화 · 이해 확인 등 이 과제에 딸린 캐시를 모두 새로 받는다
+  const reset = useMutation({
+    mutationFn: () => resetMySubmission(assignmentId),
+    onSuccess: (data: Submission) => {
+      client.setQueryData(key, data)
+      void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'submission' })
+    },
+  })
   const run = useMutation({ mutationFn: (t: Target) => runPublicTests(assignmentId, t.questionId, t.value) })
 
-  return { submission: query.data, query, submit, conceptCheck, cancelCheck, finalize, run }
+  return { submission: query.data, query, submit, conceptCheck, cancelCheck, finalize, reset, run }
 }

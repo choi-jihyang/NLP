@@ -105,7 +105,8 @@ def test_get_submission_creates_empty(client: TestClient):
     _, student, aid, _ = setup(client)
     res = client.get(f"{base(aid)}/submission", headers=student)
     assert res.status_code == 200
-    assert res.json() == {"assignment_id": aid, "answers": {}, "finalized": False, "results_released": False}
+    assert res.json() == {"assignment_id": aid, "answers": {}, "finalized": False, "results_released": False,
+                          "demo": False}
 
 
 @needs_gcc
