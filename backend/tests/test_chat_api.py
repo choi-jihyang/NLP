@@ -223,3 +223,19 @@ def test_answer_values_cover_every_question_and_check_problem(db):
     values = [*ctx.protected_values, *ctx.answer_values]
     assert "1101" in values  # 문항 2 정답
     assert "0110" in values  # 문항 2 확인 문제 정답
+
+
+def test_value_the_student_wrote_opens_the_next_hint(client: TestClient, db, ai):
+    """학생이 1101까지 구했다고 해도 매번 막혀 '열린 힌트 1 / 3단계'에서 멈췄다 (develop 30b37fd)."""
+    from app.services.policy import SELF_CHECK_REPLY
+
+    ai.classifier = SpyClassifier(has_self_attempt_evidence=True)
+    ai.llm = MockProvider("1101까지 구하셨네요. 이제 i마다 (n >> i) & 1을 확인해 보세요.")
+    _, student, aid, qids = setup(client)
+    state = send(client, student, aid, qids[2], "13 2진수로 변환하면 1101 까지 했어").json()
+    assert state["turns"][-1]["text"].startswith("1101까지") and state["hint_step"] == 1
+
+    ai.llm = MockProvider("네, 1101이 정답이에요.")
+    state = send(client, student, aid, qids[2], "답 1101 맞아?").json()
+    assert state["turns"][-1]["text"] == SELF_CHECK_REPLY
+    assert state["hint_step"] == 1  # 막힌 답은 힌트 단계를 올리지 않는다
