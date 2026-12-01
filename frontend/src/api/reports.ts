@@ -9,6 +9,10 @@ export type QuestionStat = {
   /** AI 없이 푼 확인 문제 정답률(%). 확인 문제가 없는 문항이면 null */
   variant_rate: number | null
   avg_hint_steps: number
+  /** 최종 제출한 학생 중 이 문항에서 AI에 한 번이라도 질문한 비율(%) */
+  ai_used_rate: number
+  /** 힌트 단계별 학생 수. [0단계, 1단계, …, 최대 단계] */
+  hint_counts: number[]
 }
 
 export type MistakeRow = { label: string; rate: number; note: string | null; correct: boolean }
@@ -28,7 +32,8 @@ export type AssignmentReport = {
   concept_check_ok_rate: number
   question_stats: QuestionStat[]
   mistakes: QuestionMistakes[]
-  supplement: { question_index: number; rate: number; summary: string; items: string[] } | null
+  /** 오답률 30% 이상 문항마다 하나 */
+  supplements: { question_index: number; rate: number; summary: string; items: string[] }[]
   dependency: DependencyRow[]
   signals: SignalRow[]
 }

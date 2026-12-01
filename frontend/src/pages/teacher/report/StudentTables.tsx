@@ -3,19 +3,20 @@ import { Link } from 'react-router-dom'
 import type { DependencyRow, SignalRow } from '../../../api/reports'
 import { SignalLevel } from '../../../components/SignalLevel'
 
-type Props = { dependency: DependencyRow[] | null; signals: SignalRow[] | null; recordPath: (studentId: number) => string }
+type Props = { dependency: DependencyRow[]; signals: SignalRow[]; recordPath: (studentId: number) => string }
 
-/** 의존 위험 학생 · 외부 AI 참고 신호 표 */
+/** AI 의심: 의존 위험 학생 · 외부 AI 참고 신호 표 (12/1부터 두 표 모두 항상 보인다) */
 export default function StudentTables({ dependency, signals, recordPath }: Props) {
   return (
     <>
-      {dependency && (
+      <h3 style={{ marginTop: 8 }}>AI 의심</h3>
         <section className="panel sec">
           <div className="spread">
             <h3>AI로는 풀었지만 혼자서는 못 푼 학생</h3>
             <span className="chip warn">{dependency.length}명</span>
           </div>
           <p className="note">원문제는 힌트를 받아 맞혔지만, AI 없는 확인 문제는 틀린 학생이에요. 개별 확인이 필요할 수 있어요.</p>
+          {dependency.length === 0 ? <p className="note">해당하는 학생이 없어요.</p> : (
           <div className="tbl">
             <table>
               <thead>
@@ -35,15 +36,15 @@ export default function StudentTables({ dependency, signals, recordPath }: Props
               </tbody>
             </table>
           </div>
+          )}
         </section>
-      )}
-      {signals && (
         <section className="panel sec">
           <div className="spread">
             <h3>외부 AI 사용 의심 신호</h3>
             <span className="chip warn">실험 기능</span>
           </div>
           <p className="note">여러 신호가 겹칠수록 강하게 표시돼요. 판정이 아니라 확인이 필요하다는 표시이고 점수에는 반영되지 않아요. 학생과 대화로 확인한 뒤 판단해 주세요.</p>
+          {signals.length === 0 ? <p className="note">신호가 나온 학생이 없어요.</p> : (
           <div className="tbl">
             <table>
               <thead>
@@ -67,8 +68,8 @@ export default function StudentTables({ dependency, signals, recordPath }: Props
               </tbody>
             </table>
           </div>
+          )}
         </section>
-      )}
     </>
   )
 }

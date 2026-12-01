@@ -50,6 +50,7 @@ from app.schemas.reports import (
     Supplement,
     UnderstandingCheckOut,
 )
+from app.schemas.student_assignments import MAX_HINT_STEPS
 from app.services.access import approved_count
 from app.services.assignment_service import get_owned, questions_of
 from app.services.grading_service import signals as paste_signals
@@ -244,31 +245,23 @@ def _mistakes(d: Data, i: int, q: Question) -> QuestionMistakes | None:
     return None
 
 
-def _supplement(d: Data, mistakes: list[QuestionMistakes]) -> Supplement | None:
-    """가장 많이 고른 오개념(또는 가장 많이 틀린 확인 문제)을 보충 대상으로."""
-    best: tuple[int, int, str] | None = None  # (rate, question_index, note)
-    for m in mistakes:
-        for row in m.rows:
-            if not row.correct and row.note and (best is None or row.rate > best[0]):
-                best = (row.rate, m.question_index, row.note)
-    if best is None:
-        rates = []
-        for i, q in enumerate(d.questions):
-            checks = [sd.checks[q.seq] for sd in d.students if q.seq in sd.checks]
-            if checks:
-                rates.append((_pct(sum(not c.is_correct for c in checks), len(checks)), i))
-        if not rates or max(rates)[0] == 0:
-            return None
-        rate, i = max(rates)
-        best = (rate, i, "AI 없이 푼 확인 문제에서 틀린 학생이 많아요")
-    rate, i, note = best
-    if rate == 0:
-        return None
-    q = d.questions[i]
-    v = d.keys[q.seq].variant
-    items = [v.prompt] if v else []
-    items.append(f"문항 {i + 1}을 다시 풀고, 힌트 없이 같은 개념을 쓰는 다른 입력으로 확인해 보기")
-    return Supplement(question_index=i, rate=rate, summary=f"문항 {i + 1}: {note} ({rate}%).", items=items)
+SUPPLEMENT_WRONG_RATE = 30
+"""오답률이 이 값(%) 이상인 문항마다 다음 수업 보충 제안을 만든다(12/1)"""
+
+
+def _supplements(d: Data, wrong_rates: dict[int, int]) -> list[Supplement]:
+    """오답률 30% 이상 문항마다 보충 제안. 화면에는 문항 번호 · 오답률 · 문항 제목(문제 첫 줄)만 보인다."""
+    out = []
+    for i, rate in sorted(wrong_rates.items()):
+        if rate < SUPPLEMENT_WRONG_RATE:
+            continue
+        q = d.questions[i]
+        title = q.prompt.strip().splitlines()[0] if q.prompt.strip() else ""
+        v = d.keys[q.seq].variant
+        items = [v.prompt] if v else []
+        items.append(f"문항 {i + 1}을 다시 풀고, 힌트 없이 같은 개념을 쓰는 다른 입력으로 확인해 보기")
+        out.append(Supplement(question_index=i, rate=rate, summary=f"문항 {i + 1}: {title}", items=items))
+    return out
 
 
 def _cause(q: Question, key: AnswerKey, sd: StudentData) -> str:
@@ -279,6 +272,24 @@ def _cause(q: Question, key: AnswerKey, sd: StudentData) -> str:
     if u and not u.is_correct and q.type is QuestionType.MULTIPLE_CHOICE:
         return key.misconceptions.get(u.value.strip(), "확인 문제에서 같은 개념을 다시 틀림")
     return "힌트로 원문제를 풀었지만 확인 문제에서 같은 개념을 다시 틀림"
+
+
+def _asked_answer_ids(db: Session, answer_ids: list[int]) -> set[int]:
+    """학생이 AI에 한 번이라도 질문한 답(문항) id."""
+    if not answer_ids:
+        return set()
+    return set(db.scalars(select(ChatMessage.answer_id).distinct().where(
+        ChatMessage.answer_id.in_(answer_ids), ChatMessage.role == ChatRole.STUDENT
+    )))
+
+
+def _hint_counts(steps: list[int], students: int, max_step: int) -> list[int]:
+    """힌트 단계별 학생 수(0단계부터 max_step까지). 그 문항에 손대지 않은 학생은 0단계."""
+    counts = [0] * (max_step + 1)
+    counts[0] = students - len(steps)
+    for step in steps:
+        counts[min(step, max_step)] += 1
+    return counts
 
 
 def assignment_report(db: Session, teacher: User, assignment_id: int) -> AssignmentReport:
@@ -293,20 +304,29 @@ def assignment_report(db: Session, teacher: User, assignment_id: int) -> Assignm
     ok = [i for sd, i in answered if (i.judgement is ConceptStatus.CONFIRMED if i.judgement else
                                       i.answer_id not in pasted_concepts)]
 
+    asked = _asked_answer_ids(db, [a.seq for sd in d.students for a in sd.answers.values()])
+    max_step = MAX_HINT_STEPS[AiPolicy.model_validate(assignment.policy).hint_mode]
     stats, mistakes = [], []
+    wrong_rates: dict[int, int] = {}
     for i, q in enumerate(d.questions):
         qa = [sd.answers[q.seq] for sd in d.students if q.seq in sd.answers]
         auto = [a for a in qa if a.is_correct is not None]
         if q.type is QuestionType.PROJECT:
             scored = [a for a in qa if a.score is not None]
             correct_rate = _pct(sum(a.score >= q.points * 0.6 for a in scored), len(scored))
+            if scored:
+                wrong_rates[i] = 100 - correct_rate
         else:
             correct_rate = _pct(sum(bool(a.is_correct) for a in auto), len(auto))
+            if auto:
+                wrong_rates[i] = 100 - correct_rate
         qc = [sd.checks[q.seq] for sd in d.students if q.seq in sd.checks]
         stats.append(QuestionStat(
             question_index=i, type_label=TYPE_LABEL[q.type], correct_rate=correct_rate,
             variant_rate=_pct(sum(c.is_correct for c in qc), len(qc)) if d.keys[q.seq].variant else None,
             avg_hint_steps=round(sum(a.hint_step for a in qa) / len(qa), 1) if qa else 0.0,
+            ai_used_rate=_pct(sum(a.seq in asked for a in qa), len(d.students)),
+            hint_counts=_hint_counts([a.hint_step for a in qa], len(d.students), max_step),
         ))
         m = _mistakes(d, i, q)
         if m:
@@ -338,7 +358,7 @@ def assignment_report(db: Session, teacher: User, assignment_id: int) -> Assignm
         alone_variant_rate=(_pct(sum(u.is_correct for u in checks), len(checks))
                             if any(k.variant for k in d.keys.values()) else None),
         concept_check_ok_rate=_pct(len(ok), len(answered)),
-        question_stats=stats, mistakes=mistakes, supplement=_supplement(d, mistakes),
+        question_stats=stats, mistakes=mistakes, supplements=_supplements(d, wrong_rates),
         dependency=dependency, signals=signal_rows,
     )
 

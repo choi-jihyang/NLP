@@ -6,7 +6,7 @@ import { getAssignmentReport } from '../../../api/reports'
 import { QueryState } from '../../../components/QueryState'
 import { PageHead } from '../../../components/PageHead'
 import MistakeSection from './MistakeSection'
-import PairChart from './PairChart'
+import QuestionStatsTable from './QuestionStatsTable'
 import StudentTables from './StudentTables'
 
 /** 교수자: 과제별 반 리포트 */
@@ -34,8 +34,7 @@ export default function DashboardPage() {
     <PageHead
       back={{ to: base, label: '클래스' }}
       eyebrow="Report"
-      title={`${r.title} · 반 리포트`}
-      sub={`최종 제출 ${r.submitted_count}명 기준`}
+      title={`${r.title} 리포트`}
       actions={hasProject && <Link className="btn primary" to={`${base}/assignments/${assignmentId}/grading`}>간단 제작 채점</Link>}
     />
     <main className="wrap page">
@@ -75,11 +74,11 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
-      <PairChart stats={r.question_stats} empty={empty} />
-      {p.report_misconceptions && <MistakeSection mistakes={r.mistakes} supplement={r.supplement} />}
+      <QuestionStatsTable stats={r.question_stats} empty={empty} />
+      {p.report_misconceptions && <MistakeSection supplements={r.supplements} />}
       <StudentTables
-        dependency={p.report_dependency ? r.dependency : null}
-        signals={p.external_signal_enabled ? r.signals : null}
+        dependency={r.dependency}
+        signals={r.signals}
         recordPath={(id) => `${base}/students/${id}?assignment=${assignmentId}`}
       />
     </div>

@@ -58,6 +58,10 @@ class QuestionStat(BaseModel):
     variant_rate: int | None
     """확인 문제가 없는 문항이면 null(화면: 확인 문제 없음)"""
     avg_hint_steps: float
+    ai_used_rate: int
+    """최종 제출한 학생 중 이 문항에서 AI에 한 번이라도 질문한 비율(12/1)"""
+    hint_counts: list[int]
+    """힌트 단계별 학생 수. [0단계, 1단계, …, 최대 단계](12/1)"""
 
 
 class MistakeRow(BaseModel):
@@ -107,7 +111,8 @@ class AssignmentReport(BaseModel):
     concept_check_ok_rate: int
     question_stats: list[QuestionStat]
     mistakes: list[QuestionMistakes]
-    supplement: Supplement | None
+    supplements: list[Supplement]
+    """오답률 30% 이상 문항마다 하나. summary = "문항 N: 문제 첫 줄"(12/1, 전에는 가장 많이 틀린 문항 하나)"""
     dependency: list[DependencyRow]
     signals: list[SignalRow]
 
