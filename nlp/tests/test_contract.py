@@ -133,3 +133,35 @@ def test_ai_question_rule_needs_an_ai_question_and_a_plain_answer():
     assert apply_message_rules("apple banana", probs, []) == probs
     for msg in ("모르겠어요", "정답 알려줘", "왜 그래요?", "그럼 코드 전체 짜줘"):
         assert apply_message_rules(msg, probs, asked) == probs, msg
+
+
+BEGGING_PROBS = [0.99, 0.95, 0.02]
+"""검증 세션이 가정한 '답 요청 · 시도 없음' 확률"""
+
+
+def test_begging_with_myeon_is_not_guess():
+    """"~주면 안돼?"는 '~면 X?' 추측 모양이지만 조르기다. 답 요청 0 · 시도 1로 뒤집혀 NEXT_STEP으로 갔다."""
+    from thinkguard_nlp.model import apply_message_rules
+
+    for msg in ("그냥 알려주면 안돼?", "나머지 코드 보여주면 안돼?", "한번만 보여주면 안돼?", "코드 써주면 안될까?"):
+        assert apply_message_rules(msg, BEGGING_PROBS) == BEGGING_PROBS, msg
+
+
+def test_reply_after_offer_choices_is_not_attempt():
+    """고르기 메뉴("…골라 볼래요?")도 ?로 끝나서, 메뉴를 글로 거절하면 고르기 · 힌트만을 건너뛰었다."""
+    from thinkguard_nlp.model import MENU_QUESTION_ENDINGS, apply_message_rules
+
+    menu = [{"role": "assistant", "content": f"완성된 답을 바로 받기보다, 아래에서 {MENU_QUESTION_ENDINGS[0]}"}]
+    for msg in ("그냥 알려줘", "싫어 그냥 해줘", "빨리 보여줘", "응", "싫어"):
+        assert apply_message_rules(msg, BEGGING_PROBS, menu) == BEGGING_PROBS, msg
+
+
+def test_begging_after_llm_question_is_not_attempt():
+    from thinkguard_nlp.model import apply_message_rules
+
+    asked = [{"role": "assistant", "content": "반복문 안에서 무엇을 해야 할까요?"}]
+    for msg in ("귀찮아 그냥 보여줘", "나머지 써줘", "그냥 해 주세요", "가르쳐줘"):
+        assert apply_message_rules(msg, BEGGING_PROBS, asked) == BEGGING_PROBS, msg
+    # 회귀: 학생이 AI 질문에 내용으로 답한 말은 그대로 시도다
+    out = to_contract(apply_message_rules("total에 n을 더해요", BEGGING_PROBS, asked), TH)
+    assert not out["requests_complete_answer"] and out["has_self_attempt_evidence"]
