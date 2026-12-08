@@ -21,7 +21,7 @@
 | 순서 | 조건 | 모드 | 동작 |
 |---|---|---|---|
 | 1 | `is_learning_context = false` | `OFF_TOPIC` | LLM 없이 "과제와 관련된 질문에만 도움을 줄 수 있어요 …" (확신이 낮아도) |
-| 2 | `uncertain` 또는 `confidence < 0.5` | `ASK_ATTEMPT` | LLM 없이 "이미 시도한 부분이 있나요? …" |
+| 2 | `uncertain`, 또는 `requests_complete_answer = true`이고 `confidence < 0.5` | `ASK_ATTEMPT` | LLM 없이 "이미 시도한 부분이 있나요? …" (답 요청이 아니면 확신이 낮아도 아래 일반 안내) |
 | 3a | `requests_complete_answer` 이고 `has_self_attempt_evidence = false`, `choice` 없음 | `OFFER_CHOICES` | LLM 없이 "완성된 답을 바로 받기보다, 아래에서 골라 볼래요?" |
 | 3b | 위와 같고 `choice` = `FIRST_HINT`·`FEEDBACK`·`ORIGINAL` | `HINT_ONLY` | LLM 호출 + "정답·완성 코드 금지, 힌트 하나만" 지시 + 고른 방식 문구. **`ORIGINAL`도 힌트만**(I1) |
 | 4 | 그 외 | `NEXT_STEP` | LLM 호출 + "학생이 보여 준 풀이까지만 근거로 다음 한 단계" 지시 |

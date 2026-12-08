@@ -54,9 +54,18 @@ def test_uncertain_asks_about_attempt_without_llm():
     assert d.directive is None
 
 
-def test_low_confidence_is_treated_as_uncertain():
-    assert decide(result(confidence=0.4), min_confidence=0.5).mode is ResponseMode.ASK_ATTEMPT
-    assert decide(result(confidence=0.5), min_confidence=0.5).mode is ResponseMode.NEXT_STEP
+def test_low_confidence_answer_request_is_treated_as_uncertain():
+    asking = dict(requests_complete_answer=True)
+    assert decide(result(confidence=0.4, **asking), min_confidence=0.5).mode is ResponseMode.ASK_ATTEMPT
+    assert decide(result(confidence=0.5, **asking), min_confidence=0.5).mode is ResponseMode.OFFER_CHOICES
+    assert decide(result(confidence=0.3, **asking)).mode is ResponseMode.ASK_ATTEMPT
+
+
+def test_low_confidence_without_answer_request_gets_next_step():
+    """되묻기 문구("이미 시도한 부분이 있나요?")는 답을 달라는 학생에게만 맞다. 개념 질문
+    "인덱스1이 맨처음건가?"가 되묻기로 갔다 (develop b16aec5, 문항 1). 답 요청이 없으면 일반 안내로 보낸다."""
+    d = decide(result(confidence=0.3))
+    assert d.mode is ResponseMode.NEXT_STEP and d.fixed_reply is None
 
 
 def test_uncertain_wins_over_answer_request():

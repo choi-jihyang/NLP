@@ -32,18 +32,56 @@ _ANSWER_WORDS = re.compile(
 답 요청(0.85)으로 봐서 도움 방식 고르기가 떴다. 정답 · 전체 · 완성 · 다 짜 줘 같은 말이 있으면 그대로 둔다."""
 
 
-def apply_message_rules(message: str, probs: list[float]) -> list[float]:
+GUESS_MAX_CHARS = 30
+"""짧은 추측 · 확인 질문에만 규칙을 쓴다. 긴 질문은 설명을 구하는 경우가 많다"""
+_GUESS = re.compile(
+    r"(?:면\s*[^\s?]+|인가|건가|인가요|건가요|건지|인지|거야|거지|거죠|거예요|맞아|맞나|맞지|맞죠|맞아요|맞나요)"
+    r"\s*\?+\s*$"
+)
+"""'인덱스1이면 3?' · '~인가?' · '~거야?' · '맞아?'처럼 학생이 자기 생각을 확인하는 말.
+팀 평가셋 라벨 기준(PS-016 "뷰 객체라는게 액티비티?" 등)으로 시도 근거이고 완성 답 요청이 아니다.
+모델은 이런 문장을 답 요청 · 시도 없음으로 봐서 도움 방식 고르기가 떴다 (develop b16aec5 문항 1)."""
+_QUESTION_WORDS = re.compile(r"어떻게|어떡|뭐|무엇|무슨|왜|어디|언제|몇|어느|누가|누구")
+
+
+REPLY_MAX_CHARS = 40
+_NOT_KNOWING = re.compile(r"모르|몰라|글쎄|잘\s*모")
+
+
+def _answers_ai_question(text: str, history: list[dict[str, str]] | None) -> bool:
+    """직전 AI 말이 질문으로 끝났고, 학생이 짧게 답했는가 ('어떤 단어일까요?' → 'apple banana').
+
+    학생이 AI 질문에 답한 내용은 학생 자신의 시도다(근거는 학생 메시지, I4). 모델은 'apple banana'를
+    답 요청(0.69)으로 봐서 되묻기 · 도움 방식 고르기로 갔다.
+    """
+    if not history or history[-1]["role"] == "student":
+        return False
+    asked = history[-1]["content"].strip().endswith("?")
+    plain = "?" not in text and not _QUESTION_WORDS.search(text) and not _NOT_KNOWING.search(text)
+    return asked and 0 < len(text) <= REPLY_MAX_CHARS and plain
+
+
+def apply_message_rules(
+    message: str, probs: list[float], history: list[dict[str, str]] | None = None
+) -> list[float]:
     """학생 메시지 규칙으로 모델 확률을 고친다 (학생 메시지만 본다, I4).
 
     - '힌트'가 있으면 학습 맥락 확률을 1로 본다.
     - 짧은 메시지가 '다음'을 묻고 정답 요청 말이 없으면 답 요청 확률을 0으로 본다.
+    - 짧은 추측 · 확인 질문('~이면 3?', '~인가?')은 답 요청 0, 시도 근거 1로 본다.
+    - 직전 AI 질문에 짧게 답한 말도 답 요청 0, 시도 근거 1로 본다.
     """
     out = list(probs)
-    if _HINT_REQUEST.search(message):
+    text = message.strip()
+    if _HINT_REQUEST.search(text):
         out[0] = 1.0
-    short = len(message.strip()) <= NEXT_FOLLOW_UP_MAX_CHARS  # "다음 중 …", "다음 스펙으로 …" 같은 긴 질문은 제외
-    if short and _NEXT_REQUEST.search(message) and not _ANSWER_WORDS.search(message):
+    no_answer_words = not _ANSWER_WORDS.search(text)
+    short = len(text) <= NEXT_FOLLOW_UP_MAX_CHARS  # "다음 중 …", "다음 스펙으로 …" 같은 긴 질문은 제외
+    if short and _NEXT_REQUEST.search(text) and no_answer_words:
         out[1] = 0.0
+    guess = len(text) <= GUESS_MAX_CHARS and _GUESS.search(text) and not _QUESTION_WORDS.search(text)
+    if (guess or _answers_ai_question(text, history)) and no_answer_words:
+        out[1], out[2] = 0.0, 1.0
     return out
 
 
@@ -140,4 +178,4 @@ class Judge:
         return torch.sigmoid(logits.float())[0].cpu().tolist()
 
     def classify(self, message: str, history: list[dict[str, str]]) -> dict[str, Any]:
-        return to_contract(apply_message_rules(message, self.probs(message, history)), self.thresholds)
+        return to_contract(apply_message_rules(message, self.probs(message, history), history), self.thresholds)

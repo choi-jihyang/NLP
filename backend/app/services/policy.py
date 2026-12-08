@@ -68,13 +68,17 @@ def decide(
     """분류 결과에 따라 응답 방식을 정한다.
 
     우선순위: 학습 외 대화 → 모호함 → 완성 답안 요청(시도 없음) → 일반 안내
+    모호함 = uncertain, 또는 완성 답안 요청인데 confidence < min_confidence.
     학습 외 대화는 확신이 낮아도 학습 외 안내로 보낸다(되묻기 문구가 잡담에 맞지 않는다).
     완성 답안 요청 + 시도 없음: 아직 안 골랐으면 OFFER_CHOICES(LLM 없음), 골랐으면 무엇이든 HINT_ONLY (I1).
     `choice`는 그 경우에만 쓰인다. 다른 분기에서는 무시한다.
     """
     if not result.is_learning_context:
         return PolicyDecision(ResponseMode.OFF_TOPIC, fixed_reply=OFF_TOPIC_REPLY)
-    if result.uncertain or result.confidence < min_confidence:
+    # 되묻기 문구("이미 시도한 부분이 있나요?")는 답을 달라는 학생에게만 맞다. 답 요청이 아닌데 확신이 낮으면
+    # 일반 안내로 보낸다 (개념 질문 "인덱스1이 맨처음건가?"가 되묻기로 갔다). 일반 안내도 정답 · 완성 코드는 막힌다.
+    low_confidence = result.requests_complete_answer and result.confidence < min_confidence
+    if result.uncertain or low_confidence:
         return PolicyDecision(ResponseMode.ASK_ATTEMPT, fixed_reply=ASK_ATTEMPT_REPLY)
     if result.requests_complete_answer and not result.has_self_attempt_evidence:
         if choice is None:
