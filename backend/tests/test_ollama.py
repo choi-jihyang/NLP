@@ -96,3 +96,26 @@ def test_strips_case_and_space_variants(fake_ollama, tag):
     _, reply = fake_ollama
     reply["content"] = f"{tag}정답은 42</ThInK >\n식을 세워 볼까요?"
     assert generate() == "식을 세워 볼까요?"
+
+
+def test_keeps_the_model_loaded(fake_ollama):
+    """Ollama는 기본으로 5분 쉬면 모델을 내린다. 다시 올리는 데 약 5.6초가 들었다."""
+    sent, _ = fake_ollama
+    generate()
+    assert sent["json"]["keep_alive"] == "1h"
+
+
+def test_warm_up_loads_the_model_without_generating(fake_ollama):
+    sent, _ = fake_ollama
+    asyncio.run(OllamaProvider("http://localhost:11434", "qwen3:8b", keep_alive="30m").warm_up())
+    assert sent["json"] == {"model": "qwen3:8b", "messages": [], "keep_alive": "30m"}
+
+
+def test_warm_up_ignores_a_stopped_ollama(monkeypatch):
+    def refuse(request):
+        raise httpx.ConnectError("꺼짐")
+
+    real_client = httpx.AsyncClient
+    refusing = httpx.MockTransport(refuse)
+    monkeypatch.setattr(ollama.httpx, "AsyncClient", lambda **kw: real_client(transport=refusing, **kw))
+    asyncio.run(OllamaProvider("http://localhost:11434", "qwen3:8b").warm_up())  # 서버 시작을 막지 않는다

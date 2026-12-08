@@ -11,3 +11,6 @@ class LLMProvider(ABC):
     @abstractmethod
     async def generate(self, system_prompt: str, messages: list[ChatTurn]) -> str:
         """시스템 프롬프트와 대화(오래된 순, 마지막이 학생의 새 메시지)를 받아 답변 텍스트를 돌려준다."""
+
+    async def warm_up(self) -> None:  # noqa: B027 — 미리 불러올 것이 없는 Provider는 아무것도 하지 않는다
+        """서버가 켜질 때 모델을 미리 준비한다. 기본은 아무것도 하지 않는다."""

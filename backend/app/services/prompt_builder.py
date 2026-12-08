@@ -87,10 +87,7 @@ def teacher_instruction(policy: AiPolicy, language: Language | None = None) -> s
 
 def build_from_config(ctx: PromptContext, directive: str | None = None) -> str:
     """AI 설정·과제 정보·이번 응답 정책을 시스템 프롬프트로 조립한다."""
-    parts = [FIXED_RULES]
-    if directive:
-        parts.append(directive)
-    parts.append(teacher_instruction(ctx.policy, ctx.language))
+    parts = [FIXED_RULES, teacher_instruction(ctx.policy, ctx.language)]
     if ctx.description.strip():
         parts.append(
             f"<{DESCRIPTION_TAG}>\n"
@@ -107,6 +104,10 @@ def build_from_config(ctx: PromptContext, directive: str | None = None) -> str:
             f"{body}\n"
             f"</{SECRET_TAG}>"
         )
+    if directive:
+        # 응답마다 바뀌는 지시는 맨 끝에 둔다. 앞부분(고정 규칙 ~ 정답 값)이 같으면 Ollama가 이미 읽은 것을
+        # 재사용한다. 지시가 앞에 있으면 버튼 · 응답 방식이 바뀔 때마다 약 1,050토큰을 다시 읽어 3~5초 걸렸다.
+        parts.append(directive)
     return "\n\n".join(parts)
 
 

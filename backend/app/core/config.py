@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     llm_provider: Literal["mock", "ollama"] = "mock"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:8b"
+    ollama_keep_alive: str = "1h"
+    """모델을 메모리에 남겨 둘 시간(Ollama 형식: "30m", "1h", "-1"=계속). 기본 5분이면 쉬고 난 첫 요청이 느리다"""
 
     classifier: Literal["stub", "module", "http"] = "stub"
     classifier_module: str = "thinkguard_nlp.classifier:classify"
