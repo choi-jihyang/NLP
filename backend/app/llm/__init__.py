@@ -13,7 +13,7 @@ def get_llm_provider() -> LLMProvider:
     if s.llm_provider == "ollama":
         from app.llm.ollama import OllamaProvider
 
-        return OllamaProvider(s.ollama_base_url, s.ollama_model)
+        return OllamaProvider(s.ollama_base_url, s.ollama_model, keep_alive=s.ollama_keep_alive)
     from app.llm.mock import MockProvider
 
     return MockProvider()

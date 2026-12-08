@@ -16,9 +16,9 @@ def build(**kw):
     return build_from_config(PromptContext(policy=policy, **kw), DIRECTIVE)
 
 
-def test_order_fixed_directive_teacher_description_secret():
+def test_order_fixed_teacher_description_secret_directive():
     s = build(description="2진수 변환", protected_values=["1010"], language=Language.C)
-    marks = (FIXED_RULES, "[이번 응답 정책", "[교수자 지시]", "<과제 설명>", "<알려 주면 안 되는 값>")
+    marks = (FIXED_RULES, "[교수자 지시]", "<과제 설명>", "<알려 주면 안 되는 값>", "[이번 응답 정책")
     idx = [s.index(x) for x in marks]
     assert idx == sorted(idx)
     assert s.startswith(FIXED_RULES)
@@ -99,3 +99,12 @@ def test_student_message_is_never_in_system_prompt():
 
     params = inspect.signature(build_from_config).parameters
     assert set(params) == {"ctx", "directive"}
+
+
+def test_directive_comes_last_so_the_prompt_prefix_is_shared():
+    """지시가 앞쪽에 있으면 버튼 · 응답 방식이 바뀔 때마다 Ollama가 약 1,050토큰을 다시 읽었다(3.3~4.8초).
+    맨 끝에 두면 같은 문항의 앞부분을 재사용해 두 번째부터 약 0.6초다."""
+    ctx = PromptContext(policy=AiPolicy(), description="2진수 변환", protected_values=["1010"])
+    plain = build_from_config(ctx)
+    for directive in ("[이번 응답 정책: 힌트만]\n첫 힌트", "[이번 응답 정책: 다음 단계]\n한 단계"):
+        assert build_from_config(ctx, directive) == f"{plain}\n\n{directive}"

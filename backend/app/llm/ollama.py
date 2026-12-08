@@ -23,10 +23,21 @@ class OllamaProvider(LLMProvider):
 
     name = "ollama"
 
-    def __init__(self, base_url: str, model: str, timeout: float = 120.0):
+    def __init__(self, base_url: str, model: str, timeout: float = 120.0, keep_alive: str = "1h"):
         self._url = base_url.rstrip("/") + "/api/chat"
         self._model = model
         self._timeout = timeout
+        # Ollama는 기본으로 5분 쉬면 모델을 메모리에서 내린다. 다시 올리는 데 약 5.6초(qwen3:8b, Mac)가 들었다.
+        self._keep_alive = keep_alive
+
+    async def warm_up(self) -> None:
+        """모델을 미리 메모리에 올린다(답은 만들지 않는다). Ollama가 꺼져 있어도 오류를 내지 않는다."""
+        payload = {"model": self._model, "messages": [], "keep_alive": self._keep_alive}
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                await client.post(self._url, json=payload)
+        except httpx.HTTPError:
+            pass  # 첫 학생 요청에서 다시 올린다
 
     async def generate(self, system_prompt: str, messages: list[ChatTurn]) -> str:
         payload = {
@@ -35,6 +46,7 @@ class OllamaProvider(LLMProvider):
             # Qwen3 등은 기본으로 답 전에 생각 과정을 만든다. 느리고 정답이 섞일 수 있어 끈다.
             # 생각 기능이 없는 모델(qwen2.5 등)은 이 값을 무시한다.
             "think": False,
+            "keep_alive": self._keep_alive,
             "messages": [{"role": "system", "content": system_prompt}]
             + [{"role": _ROLE[m.role], "content": m.content} for m in messages],
         }

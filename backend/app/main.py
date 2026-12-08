@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -9,12 +10,19 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.init_db import init_db
 from app.db.session import engine
+from app.llm import get_llm_provider
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db(engine)
+    warm = None
+    if get_settings().llm_provider == "ollama":
+        # 첫 학생 요청이 모델 올리는 시간(약 5.6초)을 기다리지 않게 미리 올린다. 서버 시작은 막지 않는다
+        warm = asyncio.create_task(get_llm_provider().warm_up())
     yield
+    if warm is not None and not warm.done():
+        warm.cancel()
 
 
 def build_app() -> FastAPI:
