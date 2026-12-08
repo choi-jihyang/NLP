@@ -44,8 +44,15 @@ _GUESS = re.compile(
 _QUESTION_WORDS = re.compile(r"어떻게|어떡|뭐|무엇|무슨|왜|어디|언제|몇|어느|누가|누구")
 
 
+_BEGGING = re.compile(r"줘|줄래|주라|주세요|주실|달라|주면\s*안")
+"""'알려줘' · '보여주면 안돼?' · '해 주세요'처럼 해 달라는 말은 추측 · 답이 아니라 조르기다. '~주면 안돼?'가
+'~면 X?' 추측 모양에 걸려 답 요청 0 · 시도 1로 뒤집혔다 (검증 세션, develop cc41844)."""
+
 REPLY_MAX_CHARS = 40
 _NOT_KNOWING = re.compile(r"모르|몰라|글쎄|잘\s*모")
+MENU_QUESTION_ENDINGS = ("골라 볼래요?",)
+"""백엔드 고르기 메뉴 문구(OFFER_CHOICES_REPLY)의 끝. 메뉴는 AI가 내용을 묻는 질문이 아니라서,
+그 뒤 학생 말("응", "싫어")은 시도로 보지 않는다. 백엔드 test_policy가 두 문구가 맞는지 확인한다."""
 
 
 def _answers_ai_question(text: str, history: list[dict[str, str]] | None) -> bool:
@@ -56,7 +63,8 @@ def _answers_ai_question(text: str, history: list[dict[str, str]] | None) -> boo
     """
     if not history or history[-1]["role"] == "student":
         return False
-    asked = history[-1]["content"].strip().endswith("?")
+    last = history[-1]["content"].strip()
+    asked = last.endswith("?") and not last.endswith(MENU_QUESTION_ENDINGS)
     plain = "?" not in text and not _QUESTION_WORDS.search(text) and not _NOT_KNOWING.search(text)
     return asked and 0 < len(text) <= REPLY_MAX_CHARS and plain
 
@@ -69,18 +77,20 @@ def apply_message_rules(
     - '힌트'가 있으면 학습 맥락 확률을 1로 본다.
     - 짧은 메시지가 '다음'을 묻고 정답 요청 말이 없으면 답 요청 확률을 0으로 본다.
     - 짧은 추측 · 확인 질문('~이면 3?', '~인가?')은 답 요청 0, 시도 근거 1로 본다.
-    - 직전 AI 질문에 짧게 답한 말도 답 요청 0, 시도 근거 1로 본다.
+    - 직전 AI 질문에 짧게 답한 말도 답 요청 0, 시도 근거 1로 본다(고르기 메뉴 질문은 제외).
+    - 두 규칙 모두 '알려줘' · '~주면 안돼?' 같은 조르기 말이 있으면 쓰지 않는다.
     """
     out = list(probs)
     text = message.strip()
     if _HINT_REQUEST.search(text):
         out[0] = 1.0
     no_answer_words = not _ANSWER_WORDS.search(text)
+    not_begging = no_answer_words and not _BEGGING.search(text)
     short = len(text) <= NEXT_FOLLOW_UP_MAX_CHARS  # "다음 중 …", "다음 스펙으로 …" 같은 긴 질문은 제외
     if short and _NEXT_REQUEST.search(text) and no_answer_words:
         out[1] = 0.0
     guess = len(text) <= GUESS_MAX_CHARS and _GUESS.search(text) and not _QUESTION_WORDS.search(text)
-    if (guess or _answers_ai_question(text, history)) and no_answer_words:
+    if (guess or _answers_ai_question(text, history)) and not_begging:
         out[1], out[2] = 0.0, 1.0
     return out
 

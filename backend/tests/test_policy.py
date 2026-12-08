@@ -83,3 +83,19 @@ def test_off_topic_wins_over_low_confidence():
     # "오늘 점심 뭐 먹을까요"에 "이미 시도한 부분이 있나요?"로 되묻던 것. 학습 외면 확신이 낮아도 과제 질문을 안내한다
     d = decide(result(is_learning_context=False, confidence=0.06))
     assert d.mode is ResponseMode.OFF_TOPIC
+
+
+def test_offer_choices_reply_is_known_to_the_judge_rules():
+    """판단 모델 규칙은 직전 AI 질문에 짧게 답하면 시도로 본다. 고르기 메뉴 문구는 그 질문에서 빠져야 한다
+    (메뉴를 글로 거절한 "그냥 알려줘"가 시도로 뒤집혔다). 문구를 바꾸면 thinkguard_nlp 쪽도 같이 바꾼다."""
+    from thinkguard_nlp.model import MENU_QUESTION_ENDINGS
+
+    from app.services.policy import OFFER_CHOICES_REPLY
+
+    assert OFFER_CHOICES_REPLY.endswith(MENU_QUESTION_ENDINGS)
+
+
+def test_next_step_directive_forbids_code_after_confirming():
+    """추측 확인 질문이 NEXT_STEP으로 가자 LLM이 "네, 맞습니다" 뒤에 함수 전체를 썼다."""
+    d = decide(result())
+    assert "다음 한 단계" in d.directive and "코드 줄" in d.directive
