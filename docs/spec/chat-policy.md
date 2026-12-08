@@ -30,6 +30,8 @@
 - `choice`는 3번 분기에서만 쓰인다. 다른 분기에서는 무시한다(`decide(result, min_confidence, choice)`).
 - 모드 값은 대문자 문자열(`NEXT_STEP` · `HINT_ONLY` · `ASK_ATTEMPT` · `OFF_TOPIC` · `USAGE_LIMIT` · `OFFER_CHOICES`).
 - `0.5`는 `CLASSIFIER_MIN_CONFIDENCE`로 바꿀 수 있다.
+- 3a에서 메뉴를 보내면서, 학생이 '첫 힌트만 받기'를 눌렀을 때 보낼 요청을 뒤에서 미리 LLM에 읽혀 둔다(`LLMProvider.prefill`, 답은 쓰지 않음). 버튼 요청이 같은 앞부분을 다시 계산하지 않는다. 실패해도 메뉴 응답에는 영향이 없다.
+  - 측정(qwen3:8b, M2 Pro, 문제마다 새 프롬프트, 각 3회): 미리 계산 없이 첫 버튼 8.3~10.2초 → 미리 계산이 끝난 뒤 누르면 첫 힌트 2.8~3.2초 · 피드백 1.0~1.7초. 메뉴 뜨고 0.5초 · 2초 · 4초 뒤 누르면 7.2~7.8 · 5.8~8.7 · 4.3~5.3초.
 
 ## 고정 규칙 (모든 LLM 호출에 포함)
 `services/prompt_builder.py`의 `FIXED_RULES`:

@@ -119,3 +119,24 @@ def test_warm_up_ignores_a_stopped_ollama(monkeypatch):
     refusing = httpx.MockTransport(refuse)
     monkeypatch.setattr(ollama.httpx, "AsyncClient", lambda **kw: real_client(transport=refusing, **kw))
     asyncio.run(OllamaProvider("http://localhost:11434", "qwen3:8b").warm_up())  # 서버 시작을 막지 않는다
+
+
+def test_prefill_reads_the_prompt_and_generates_one_token(fake_ollama):
+    """메뉴가 떠 있는 동안 프롬프트를 미리 읽혀 둔다(Ollama가 같은 앞부분을 다음 요청에서 다시 쓴다)."""
+    sent, _ = fake_ollama
+    turns = [ChatTurn(role="student", content="코드 짜줘")]
+    asyncio.run(OllamaProvider("http://localhost:11434", "qwen3:8b").prefill("시스템", turns))
+    body = sent["json"]
+    assert body["options"] == {"num_predict": 1}
+    assert body["think"] is False and body["keep_alive"] == "1h" and body["stream"] is False
+    assert body["messages"] == [{"role": "system", "content": "시스템"}, {"role": "user", "content": "코드 짜줘"}]
+
+
+def test_prefill_ignores_a_stopped_ollama(monkeypatch):
+    def refuse(request):
+        raise httpx.ConnectError("꺼짐")
+
+    real_client = httpx.AsyncClient
+    refusing = httpx.MockTransport(refuse)
+    monkeypatch.setattr(ollama.httpx, "AsyncClient", lambda **kw: real_client(transport=refusing, **kw))
+    asyncio.run(OllamaProvider("http://localhost:11434", "qwen3:8b").prefill("시스템", []))

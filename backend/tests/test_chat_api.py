@@ -79,6 +79,27 @@ def test_answer_request_offers_choices_then_hint_only(client: TestClient, ai):
     assert [m.content for m in messages[-3:]] == ["코드 전체 짜주세요", OFFER_CHOICES_REPLY, "원래 질문 그대로 보내기"]
 
 
+def test_menu_prefills_exactly_what_first_hint_sends(client: TestClient, ai):
+    """메뉴를 보여 줄 때 미리 계산한 요청이 '첫 힌트만 받기'를 눌렀을 때의 요청과 같아야 캐시가 맞는다
+    (버튼 요청은 DB에서 원래 요청 · 앞 대화를 다시 찾는다)."""
+
+    class Recorder(MockProvider):
+        def __init__(self):
+            super().__init__()
+            self.prefills = []
+
+        async def prefill(self, system_prompt, messages):
+            self.prefills.append((system_prompt, list(messages)))
+
+    ai.classifier = SpyClassifier(requests_complete_answer=True)
+    ai.llm = Recorder()
+    _, student, aid, qids = setup(client)
+    send(client, student, aid, qids[2], "for문은 써 봤어요")
+    send(client, student, aid, qids[2], "코드 전체 짜주세요")
+    send(client, student, aid, qids[2], choice="FIRST_HINT")
+    assert len(ai.llm.prefills) == 2  # 두 메시지 모두 메뉴를 띄웠다
+    assert ai.llm.prefills[-1] == ai.llm.calls[-1]
+
 def test_choice_without_offer_is_conflict(client: TestClient, ai):
     _, student, aid, qids = setup(client)
     assert send(client, student, aid, qids[2], choice="FIRST_HINT").status_code == 409
