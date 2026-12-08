@@ -222,3 +222,49 @@ def test_answering_a_concept_check_is_not_a_judgment():
     draft = "아니요, C 배열은 인덱스 0이 첫 번째 원소예요."
     out = run(FixedClassifier(has_self_attempt_evidence=True), MockProvider(draft), "인덱스1이 맨처음건가?")
     assert not out.leak_blocked
+
+
+class PrefillRecorder(MockProvider):
+    def __init__(self):
+        super().__init__()
+        self.prefills: list[tuple[str, list[ChatTurn]]] = []
+
+    async def prefill(self, system_prompt, messages):
+        self.prefills.append((system_prompt, list(messages)))
+
+
+async def _reply_then_let_background_run(llm, message, history, choice=None):
+    out = await chat_service.reply(message, history, "기본 프롬프트", FixedClassifier(requests_complete_answer=True),
+                                   llm, GUARD, choice=choice)
+    await asyncio.sleep(0)
+    return out
+
+
+def test_offer_choices_prefills_the_first_hint_request():
+    """첫 버튼이 약 7초 걸렸다(문제마다 프롬프트 약 1,050토큰을 처음부터 계산). 메뉴를 보여 주는 동안
+    '첫 힌트만 받기'를 눌렀을 때와 같은 요청을 미리 계산해 두면 버튼을 누를 때 앞부분을 다시 쓴다."""
+    llm = PrefillRecorder()
+    history = [ChatTurn(role="student", content="문제 읽었어요")]
+    out = asyncio.run(_reply_then_let_background_run(llm, "코드 전체 짜주세요", history))
+    assert out.mode is ResponseMode.OFFER_CHOICES and not out.used_llm
+    assert llm.calls == []  # 답은 만들지 않는다
+
+    clicked = PrefillRecorder()
+    asyncio.run(_reply_then_let_background_run(clicked, "코드 전체 짜주세요", history, HelpChoice.FIRST_HINT))
+    assert llm.prefills == clicked.calls  # 버튼을 눌렀을 때 보낼 요청과 똑같다
+
+
+def test_other_fixed_replies_do_not_prefill():
+    llm = PrefillRecorder()
+    asyncio.run(chat_service.reply("점심 뭐 먹지", [], "기본 프롬프트", FixedClassifier(is_learning_context=False),
+                                   llm, GUARD))
+    assert llm.prefills == []
+
+
+def test_prefill_failure_does_not_break_the_menu():
+    class Broken(MockProvider):
+        async def prefill(self, system_prompt, messages):
+            raise RuntimeError("Ollama 꺼짐")
+
+    out = asyncio.run(_reply_then_let_background_run(Broken(), "코드 전체 짜주세요", []))
+    assert out.text == OFFER_CHOICES_REPLY

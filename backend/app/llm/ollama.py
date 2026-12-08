@@ -39,8 +39,18 @@ class OllamaProvider(LLMProvider):
         except httpx.HTTPError:
             pass  # 첫 학생 요청에서 다시 올린다
 
-    async def generate(self, system_prompt: str, messages: list[ChatTurn]) -> str:
-        payload = {
+    async def prefill(self, system_prompt: str, messages: list[ChatTurn]) -> None:
+        """프롬프트만 읽히고 한 토큰에서 멈춘다. Ollama는 바로 앞 요청과 같은 앞부분을 다시 계산하지 않아서,
+        곧 같은 프롬프트로 오는 요청이 빨라진다. 실패해도 오류를 내지 않는다(그 요청에서 다시 읽는다)."""
+        payload = self._payload(system_prompt, messages) | {"options": {"num_predict": 1}}
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                await client.post(self._url, json=payload)
+        except httpx.HTTPError:
+            pass
+
+    def _payload(self, system_prompt: str, messages: list[ChatTurn]) -> dict:
+        return {
             "model": self._model,
             "stream": False,
             # Qwen3 등은 기본으로 답 전에 생각 과정을 만든다. 느리고 정답이 섞일 수 있어 끈다.
@@ -50,6 +60,9 @@ class OllamaProvider(LLMProvider):
             "messages": [{"role": "system", "content": system_prompt}]
             + [{"role": _ROLE[m.role], "content": m.content} for m in messages],
         }
+
+    async def generate(self, system_prompt: str, messages: list[ChatTurn]) -> str:
+        payload = self._payload(system_prompt, messages)
         async with httpx.AsyncClient(timeout=self._timeout) as client:
             res = await client.post(self._url, json=payload)
             res.raise_for_status()
