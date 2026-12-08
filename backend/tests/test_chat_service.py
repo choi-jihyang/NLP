@@ -205,5 +205,20 @@ def test_blocked_attempt_gets_self_check_guidance_instead_of_the_same_refusal():
     assert out.text == LEAK_BLOCKED_REPLY
 
 
-def test_fixed_rules_forbid_judging_the_student_value():
-    assert "맞는지 틀린지 판정하지 않는다" in FIXED_RULES
+def test_fixed_rules_forbid_judging_the_final_answer_only():
+    assert "최종 답" in FIXED_RULES and "판정하지 않는다" in FIXED_RULES
+    assert "중간 추론" in FIXED_RULES  # 개념 · 중간 추론 확인은 해 줘도 된다
+
+
+def test_confirming_the_students_own_reasoning_is_allowed():
+    """학생이 AI 설명을 바탕으로 추론한 것("인덱스1이면 3?")을 확인해 주는 건 막지 않는다.
+    값이 과제 정답 값이면 정답 값 검사(answer_confirm)가 따로 막는다."""
+    for draft in ("네, 3이 맞아요. 이제 다음 줄을 볼까요?", "아니요, 인덱스는 0부터라서 다시 세어 보세요."):
+        out = run(FixedClassifier(has_self_attempt_evidence=True), MockProvider(draft), "인덱스1이면 3?")
+        assert not out.leak_blocked and out.text == draft
+
+def test_answering_a_concept_check_is_not_a_judgment():
+    """개념 확인("~인가?")에 개념으로 답하는 건 정답 판정이 아니다."""
+    draft = "아니요, C 배열은 인덱스 0이 첫 번째 원소예요."
+    out = run(FixedClassifier(has_self_attempt_evidence=True), MockProvider(draft), "인덱스1이 맨처음건가?")
+    assert not out.leak_blocked
